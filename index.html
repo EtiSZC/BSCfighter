@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="BSC FIGHTER">
+<meta name="theme-color" content="#000000">
+<title>BSC FIGHTER</title>
+<!-- PWA icon (inline SVG→PNG via canvas, injected by script below) -->
+<link id="pwa-icon" rel="apple-touch-icon">
+<script>
+// Build 192×192 icon on canvas and inject as PNG
+(function(){
+  const c=document.createElement('canvas');c.width=c.height=192;
+  const x=c.getContext('2d');
+  // Background
+  const g=x.createLinearGradient(0,0,192,192);
+  g.addColorStop(0,'#0A0A18');g.addColorStop(1,'#000000');
+  x.fillStyle=g;x.fillRect(0,0,192,192);
+  // Red circle
+  x.beginPath();x.arc(96,96,82,0,Math.PI*2);
+  x.strokeStyle='#CC2200';x.lineWidth=6;x.stroke();
+  // "BSC" text
+  x.fillStyle='#FFFFFF';x.font='bold 58px monospace';x.textAlign='center';x.textBaseline='middle';
+  x.fillText('BSC',96,88);
+  // "FIGHTER" subtext
+  x.fillStyle='#FF4400';x.font='bold 22px monospace';x.fillText('FIGHTER',96,130);
+  // Baseball bat icon (simplified)
+  x.strokeStyle='#C8A030';x.lineWidth=5;x.lineCap='round';
+  x.beginPath();x.moveTo(148,28);x.lineTo(44,152);x.stroke();
+  x.strokeStyle='#7C5212';x.lineWidth=3;
+  x.beginPath();x.moveTo(146,30);x.lineTo(42,154);x.stroke();
+  const url=c.toDataURL('image/png');
+  document.getElementById('pwa-icon').href=url;
+  // Inject manifest as blob
+  const manifest={name:'BSC Fighter',short_name:'BSC FIGHTER',
+    start_url:'.',display:'fullscreen',orientation:'landscape',
+    background_color:'#000000',theme_color:'#000000',
+    icons:[{src:url,sizes:'192x192',type:'image/png'},{src:url,sizes:'512x512',type:'image/png'}]};
+  const blob=new Blob([JSON.stringify(manifest)],{type:'application/json'});
+  const mlink=document.createElement('link');mlink.rel='manifest';
+  mlink.href=URL.createObjectURL(blob);document.head.appendChild(mlink);
+})();
+// Register service worker for offline support
+
+// Register external Service Worker (works on GitHub Pages / Netlify)
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(r => console.log('SW registered'))
+      .catch(e => console.log('SW failed', e));
+  });
+}
+</script>
+<style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:#000;overflow:hidden;touch-action:none}</style>
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js"></script>
+<script>
+'use strict';
+const GW=800,GH=450,SC=2,FW=42,FH=54,FWS=FW*SC,FHS=FH*SC,WORLD_W=3000,FLR_TOP=310,FLR_BOT=400,FLR_MID=360;
+const LEVELS=[
+  {name:'RUELLE',  ehp:70, edmg:8, espd:55,ai:'coord',waves:2},
+  {name:'LE PUB',  ehp:90, edmg:12,espd:65,ai:'aggro',waves:2},
+  {name:'LE STADE',ehp:120,edmg:16,espd:72,ai:'hard', waves:3},
+];
+
+// pixel helper
+function px(g,c,ox,x,y,w,h){g.fillStyle(c);g.fillRect(ox+x*SC,y*SC,w*SC,h*SC);}
+
+/* ─── HEAD: SKINHEAD ─── */
+function drawHeadSkin(g,ox,hurt){
+  const s1=hurt?0xFF9878:0xF2AA80,s2=hurt?0xDE7050:0xD08858,s3=hurt?0xBC5030:0xAA6640,oc=0x1A0A06;
+  px(g,oc,ox,9,0,22,13);px(g,s2,ox,10,1,20,11);px(g,s1,ox,12,1,16,5);px(g,s1,ox,10,1,2,7);
+  px(g,s3,ox,27,2,2,8);px(g,s3,ox,10,7,3,4);
+  [13,17,21,25].forEach(x=>px(g,s3,ox,x,1,1,1));[15,19,23].forEach(x=>px(g,s3,ox,x,2,1,1));
+  px(g,0x180E08,ox,11,4,6,4);px(g,0x180E08,ox,23,4,6,4);
+  px(g,0xFFFDF5,ox,12,5,5,2);px(g,0xFFFDF5,ox,24,5,5,2);
+  px(g,0x1A2888,ox,13,5,4,2);px(g,0x1A2888,ox,25,5,4,2);
+  px(g,0x000008,ox,14,6,2,1);px(g,0x000008,ox,26,6,2,1);
+  px(g,0xEEF8FF,ox,13,5,1,1);px(g,0xEEF8FF,ox,25,5,1,1);
+  px(g,0x402810,ox,11,4,6,1);px(g,0x402810,ox,23,4,6,1);
+  px(g,0x281808,ox,11,4,3,1);px(g,0x281808,ox,27,4,2,1);
+  px(g,s3,ox,18,7,5,4);px(g,s1,ox,18,7,2,3);px(g,oc,ox,18,10,1,1);px(g,oc,ox,22,10,1,1);
+  px(g,0x6C1818,ox,13,10,14,3);px(g,0xAA5040,ox,13,10,14,1);
+  px(g,0x3C1010,ox,13,11,3,2);px(g,0x3C1010,ox,24,11,3,2);
+  px(g,s2,ox,12,12,16,1);px(g,s2,ox,14,13,12,3);px(g,s1,ox,15,13,10,2);px(g,s3,ox,14,14,2,2);
+}
+
+/* ─── HEAD: BALACLAVA ─── */
+function drawHeadHood(g,ox){
+  // Balaclava base
+  px(g,0x020202,ox,9,0,22,14);
+  px(g,0x0C0C0C,ox,10,1,20,12);
+  px(g,0x181818,ox,12,1,16,5);
+  px(g,0x0A0A0A,ox,10,6,20,6);
+  // Eye socket openings
+  px(g,0x040404,ox,12,4,8,3);
+  px(g,0x040404,ox,21,4,8,3);
+  // White sclera visible through slits
+  px(g,0xE8EED8,ox,13,5,6,2);
+  px(g,0xE8EED8,ox,22,5,6,2);
+  // Iris (pale grey-green — menacing, cold)
+  px(g,0x7A9A70,ox,14,5,4,2);
+  px(g,0x7A9A70,ox,23,5,4,2);
+  // Pupil
+  px(g,0x080808,ox,15,5,2,2);
+  px(g,0x080808,ox,24,5,2,2);
+  // Pupil highlight
+  px(g,0xDDEECC,ox,15,5,1,1);
+  px(g,0xDDEECC,ox,24,5,1,1);
+  // Eyelid shadow above slits
+  px(g,0x060606,ox,12,4,8,1);
+  px(g,0x060606,ox,21,4,8,1);
+  // Nose bump
+  px(g,0x0E0E0E,ox,18,8,4,2);
+  // Mouth slit
+  px(g,0x040404,ox,13,10,14,3);px(g,0x0A0A0A,ox,13,10,14,1);
+  // Neck
+  px(g,0x0C0C0C,ox,14,13,12,3);px(g,0x181818,ox,15,13,10,1);
+}
+
+/* ─── TORSO: HOODIE (BSC) ─── */
+function drawHoodie(g,ox){
+  px(g,0x04040C,ox,4,15,34,15);px(g,0x0E0E1A,ox,5,16,32,13);px(g,0x1C1C28,ox,6,16,30,5);px(g,0x060610,ox,5,22,32,7);
+  px(g,0x14141E,ox,13,14,16,4);px(g,0x06060E,ox,15,14,12,2);
+  px(g,0x06060E,ox,17,19,8,10);px(g,0x141420,ox,18,19,6,9);
+  // B
+  px(g,0xEEEEFF,ox,6,19,2,7);px(g,0xEEEEFF,ox,8,19,3,1);px(g,0xEEEEFF,ox,8,22,3,1);px(g,0xEEEEFF,ox,8,25,3,1);
+  px(g,0xEEEEFF,ox,11,20,1,2);px(g,0xEEEEFF,ox,11,23,1,2);
+  // S
+  px(g,0xEEEEFF,ox,13,19,5,1);px(g,0xEEEEFF,ox,13,22,5,1);px(g,0xEEEEFF,ox,13,25,5,1);
+  px(g,0xEEEEFF,ox,13,20,1,2);px(g,0xEEEEFF,ox,17,23,1,2);
+  // C
+  px(g,0xEEEEFF,ox,19,19,6,1);px(g,0xEEEEFF,ox,19,19,1,7);px(g,0xEEEEFF,ox,19,25,6,1);
+}
+
+/* ─── TORSO: BOMBER KAKI ─── */
+function drawBomber(g,ox){
+  px(g,0x1C1C0C,ox,4,15,34,15);px(g,0x50582E,ox,5,16,32,13);px(g,0x686E3E,ox,6,16,30,5);px(g,0x383E20,ox,5,22,32,7);
+  px(g,0x2A2E18,ox,13,14,16,4);px(g,0x1C2010,ox,13,14,16,1);px(g,0x3E4224,ox,15,15,12,2);
+  px(g,0x1E2210,ox,18,15,4,11);px(g,0x686E3E,ox,19,15,2,11);px(g,0x9EA068,ox,19,15,1,10);
+  px(g,0x383E20,ox,6,18,8,6);px(g,0x282C18,ox,6,18,8,1);
+  px(g,0x383E20,ox,28,18,8,6);px(g,0x282C18,ox,28,18,8,1);
+  px(g,0x383E20,ox,5,16,8,4);px(g,0x383E20,ox,29,16,8,4);
+}
+
+/* ─── LEGS ─── */
+function drawLegs(g,ox,pose){
+  const j1=0x1C3058,j2=0x2A4272,j3=0x091428,jd=0x060E20;
+  if(pose==='idle'){
+    px(g,jd,ox,8,29,28,17);px(g,j1,ox,9,30,11,15);px(g,j2,ox,10,30,8,7);
+    px(g,j3,ox,18,30,4,15);px(g,j1,ox,22,30,10,15);px(g,j2,ox,23,30,7,7);
+    px(g,j3,ox,9,30,1,15);px(g,j3,ox,31,30,1,15);
+  }else if(pose==='walk1'){
+    px(g,jd,ox,10,30,11,16);px(g,j3,ox,11,30,10,15);px(g,j2,ox,12,30,6,6);
+    px(g,jd,ox,19,28,13,18);px(g,j1,ox,20,29,11,16);px(g,j2,ox,21,29,7,7);px(g,j3,ox,20,29,1,16);
+  }else if(pose==='walk2'){
+    px(g,jd,ox,7,28,13,18);px(g,j1,ox,8,29,11,16);px(g,j2,ox,9,29,7,7);px(g,j3,ox,8,29,1,16);
+    px(g,jd,ox,20,30,11,16);px(g,j3,ox,21,30,10,15);px(g,j2,ox,22,30,6,6);
+  }else{
+    px(g,jd,ox,11,29,28,17);px(g,j1,ox,12,30,11,15);px(g,j2,ox,13,30,8,7);
+    px(g,j3,ox,21,30,4,15);px(g,j1,ox,25,30,10,15);px(g,j2,ox,26,30,7,7);
+  }
+}
+
+/* ─── BOOTS ─── */
+function drawBoots(g,ox,pose){
+  const b1=0x12122A,b2=0x1E1E38,b3=0x050510,bt=0x2A2A44;
+  if(pose==='idle'){
+    px(g,b3,ox,7,45,14,8);px(g,b1,ox,8,45,13,7);px(g,b2,ox,8,45,11,3);px(g,bt,ox,8,45,5,1);
+    px(g,b3,ox,21,45,13,8);px(g,b1,ox,22,45,12,7);px(g,b2,ox,22,45,10,3);px(g,bt,ox,22,45,5,1);
+  }else if(pose==='walk1'){
+    px(g,b3,ox,9,46,14,7);px(g,b1,ox,10,46,13,6);px(g,b2,ox,10,46,9,3);
+    px(g,b3,ox,18,44,13,8);px(g,b1,ox,19,44,12,7);px(g,b2,ox,19,44,10,3);px(g,bt,ox,19,44,5,1);
+  }else if(pose==='walk2'){
+    px(g,b3,ox,5,44,13,8);px(g,b1,ox,6,44,12,7);px(g,b2,ox,6,44,10,3);px(g,bt,ox,6,44,5,1);
+    px(g,b3,ox,21,46,13,7);px(g,b1,ox,22,46,12,6);px(g,b2,ox,22,46,9,3);
+  }else{
+    px(g,b3,ox,10,45,14,8);px(g,b1,ox,11,45,13,7);px(g,b2,ox,11,45,11,3);
+    px(g,b3,ox,25,45,13,8);px(g,b1,ox,26,45,12,7);px(g,b2,ox,26,45,10,3);
+  }
+}
+
+/* ─── HERO ARMS ─── */
+function drawHeroArms(g,ox,state){
+  const a1=0x0E0E1A,a2=0x1C1C28,a3=0x040408,hc=0xE09060,hs=0xB07040;
+  const L=(lx,ly)=>{px(g,a3,ox,lx-1,ly-1,7,15);px(g,a1,ox,lx,ly,6,13);px(g,a2,ox,lx+1,ly,4,5);px(g,hc,ox,lx+1,ly+13,4,5);px(g,hs,ox,lx+1,ly+16,3,2);};
+  const R=(rx,ry)=>{px(g,a3,ox,rx-1,ry-1,7,15);px(g,a1,ox,rx,ry,6,13);px(g,a2,ox,rx+1,ry,4,5);px(g,hc,ox,rx+1,ry+13,4,5);px(g,hs,ox,rx+1,ry+16,3,2);};
+  if(state==='idle'){L(2,16);R(32,16);}
+  else if(state==='hurt'){L(0,16);R(34,16);}
+  else if(state==='walk1'){L(0,15);R(33,16);}
+  else if(state==='walk2'){L(3,16);R(29,15);}
+  // atk frames handled by drawSwing() — not called here
+}
+
+/* ─── COMBINED ARM+BAT SWING (drawn last, always on top) ─── */
+// All 3 frames share one coordinate system:
+//   shoulder: (33, 18)   [right shoulder, fixed]
+//   Arm segments drawn shoulder→elbow→wrist
+//   Bat drawn wrist→barrel (always at end of arm)
+function drawSwing(g,ox,state){
+  // ── Colour palette ───────────────────────────────────────────────────────
+  const a1=0x0E0E1A,a2=0x1C1C28,a3=0x040408,hc=0xE09060,hs=0xB07040;
+  const BD=0x3C2010,B1=0x9A6E3C,B2=0xD4A96A,BH=0xF0D8A0,BS=0x6B4020,GT=0x1A0C04;
+
+  // Thick diagonal arm segment shoulder→elbow or elbow→wrist
+  const armSeg=(x1,y1,x2,y2)=>{
+    const dx=x2-x1,dy=y2-y1,st=Math.max(Math.abs(dx),Math.abs(dy),1);
+    for(let i=0;i<=st;i++){
+      const t=i/st,x=Math.round(x1+dx*t),y=Math.round(y1+dy*t);
+      px(g,a3,ox,x-1,y-1,7,7);
+      px(g,a1,ox,x,  y,  5,5);
+      px(g,a2,ox,x,  y,  2,2);
+    }
+  };
+
+  // Thick bat segment from handle (hx,hy) to barrel tip (tx,ty)
+  // Barrel is always the TIP end (impact side toward enemy)
+  const batSeg=(hx,hy,tx,ty)=>{
+    const dx=tx-hx,dy=ty-hy,st=Math.max(Math.abs(dx),Math.abs(dy),1);
+    for(let i=0;i<=st;i++){
+      const t=i/st,x=Math.round(hx+dx*t),y=Math.round(hy+dy*t);
+      const thick=t<0.18?4:t<0.65?8:9;
+      const col=t<0.18?B1:t<0.6?B2:t<0.88?B1:BS;
+      px(g,BD,ox,x-1,y-1,thick+2,thick+2);
+      px(g,col,ox,x,y,thick,thick);
+      px(g,BH,ox,x,y,2,2);
+    }
+  };
+
+  // Round knob (barrel tip or handle knob)
+  const knob=(cx,cy,r)=>{
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+      if(dx*dx+dy*dy<=r*r){
+        const d=Math.sqrt(dx*dx+dy*dy)/r;
+        px(g,d<0.35?BH:d<0.65?B2:d<0.88?B1:BS,ox,cx+dx,cy+dy,1,1);
+      }
+    }
+  };
+
+  // Grip tape at handle
+  const grip=(hx,hy,dx,dy)=>{
+    px(g,GT,ox,hx,hy,5,2);px(g,GT,ox,hx+dx,hy+dy,5,2);
+    px(g,0x3A2010,ox,hx+1,hy,3,1);px(g,0x3A2010,ox,hx+dx+1,hy+dy,3,1);
+  };
+
+  // Left arm in guard/balance position
+  const Lguard=(lx,ly)=>{
+    px(g,a3,ox,lx-1,ly-1,7,12);px(g,a1,ox,lx,ly,5,11);
+    px(g,a2,ox,lx,ly,2,5);px(g,hc,ox,lx+1,ly+9,4,4);
+  };
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // The swing arc goes RIGHT (toward enemies in facing direction):
+  //
+  //   atk0 (wind-up):     bat VERTICAL, barrel UP at (34,2)
+  //                        arm raised on right side
+  //
+  //   atk1 (45° swing):   bat at 45°, barrel upper-RIGHT at (41,12)
+  //                        arm extending forward-right — KEY FRAME
+  //
+  //   atk2 (follow-thru): bat near-HORIZONTAL, barrel right at (41,21)
+  //                        arm fully extended
+  //
+  // Barrel arc: (34,2) → (41,12) → (41,21)  =  sweeps from UP to RIGHT  ✓
+  // ─────────────────────────────────────────────────────────────────────────
+
+  if(state==='atk0'){
+    // ── WIND-UP ─── bat vertical, arm raised ────────────────────────────────
+    // Right arm: shoulder(33,18)→elbow(35,13)→wrist(34,21)
+    Lguard(2,16);
+    armSeg(33,18, 35,13);       // upper arm going up-right
+    armSeg(35,13, 34,21);       // forearm coming back down to grip
+    px(g,a2,ox,34,12,5,5);      // elbow highlight
+    // Bat: VERTICAL, handle at (34,21), barrel tip at (34,2)
+    knob(34,2,4);               // barrel tip (top, round)
+    batSeg(34,21, 34,2);        // handle→barrel going straight UP
+    grip(32,19,0,3);            // grip tape on handle
+    knob(34,24,3);              // knob at handle bottom
+    // Hand gripping handle
+    px(g,a3,ox,32,20,8,8);px(g,hc,ox,33,21,6,6);px(g,hs,ox,34,23,4,3);
+
+  }else if(state==='atk1'){
+    // ── MID-SWING 45° ─── arm drives forward-right, bat sweeps right ────────
+    // Right arm: shoulder(33,18)→elbow(37,22)→wrist(35,28)
+    // Bat: handle(35,28)→barrel tip(41,12)  =  UP-RIGHT at 45°  ✓
+    Lguard(2,17);
+    armSeg(33,18, 37,22);       // upper arm forward-right
+    armSeg(37,22, 35,28);       // forearm extending forward
+    px(g,a2,ox,36,21,5,5);      // elbow
+    // Bat 45° — handle at wrist(35,28), barrel upper-right at (41,12)
+    knob(40,13,4);              // barrel tip — upper-right
+    batSeg(35,28, 41,13);       // handle→barrel: clear 45° line going RIGHT
+    grip(34,26,0,3);
+    knob(36,31,3);              // handle knob
+    // Hand on grip
+    px(g,a3,ox,33,27,8,8);px(g,hc,ox,34,28,6,6);px(g,hs,ox,35,30,4,3);
+    // Motion trail showing the arc path
+    px(g,0x1A1A2A,ox,34,5,4,16);  // ghost of vertical position
+    px(g,0x141420,ox,36,7,3,12);
+
+  }else if(state==='atk2'){
+    // ── FOLLOW-THROUGH ─── bat near-horizontal, arm fully extended ──────────
+    // Right arm: shoulder(33,18)→elbow(37,23)→wrist(33,28)
+    // Bat: handle(33,28)→barrel(41,21)  =  near-horizontal going RIGHT  ✓
+    Lguard(3,18);
+    armSeg(33,18, 37,23);       // upper arm
+    armSeg(37,23, 33,28);       // forearm
+    px(g,a2,ox,36,22,5,5);
+    // Bat near-horizontal: handle(33,28)→barrel(41,21)
+    knob(40,21,4);              // barrel tip — right side
+    batSeg(33,28, 41,21);       // near-horizontal going RIGHT
+    grip(31,26,0,3);
+    knob(34,31,3);
+    // Hand
+    px(g,a3,ox,31,27,8,8);px(g,hc,ox,32,28,6,6);px(g,hs,ox,33,30,4,3);
+    // Impact sparks at barrel tip (right side = where enemy is)
+    px(g,0xFFEE88,ox,40,17,4,4);
+    px(g,0xFFFF66,ox,41,16,2,3);
+    px(g,0xF0D060,ox,39,23,4,3);
+    px(g,0xFFDD44,ox,41,20,2,2);
+  }
+}
+
+
+
+
+
+/* ─── ENEMY ARMS ─── */
+function drawEnemyArms(g,ox,state,hasSkin){
+  const a1=0x50582E,a2=0x686E3E,a3=0x1C1C0C,hc=hasSkin?0xE09060:0x242424,brs=0xCCAA00,bhl=0xFFDD22;
+  const L=(lx,ly)=>{px(g,a3,ox,lx-1,ly-1,7,15);px(g,a1,ox,lx,ly,6,13);px(g,a2,ox,lx+1,ly,4,5);px(g,hc,ox,lx+1,ly+13,4,5);px(g,brs,ox,lx+1,ly+13,4,4);px(g,bhl,ox,lx+1,ly+13,2,1);};
+  const R=(rx,ry)=>{px(g,a3,ox,rx-1,ry-1,7,15);px(g,a1,ox,rx,ry,6,13);px(g,a2,ox,rx+1,ry,4,5);px(g,hc,ox,rx+1,ry+13,4,5);px(g,brs,ox,rx+1,ry+13,4,4);px(g,bhl,ox,rx+2,ry+13,2,1);};
+  if(state==='idle'){L(2,16);R(32,16);}
+  else if(state==='walk1'){L(0,15);R(33,16);}
+  else if(state==='walk2'){L(3,16);R(29,15);}
+  else if(state==='hurt'){L(4,16);R(33,16);}
+  else if(state==='atk'){
+    // Punching fist extends left — offset by +5 to stay in positive coords
+    px(g,a3,ox,2,17,9,13);px(g,a1,ox,3,18,8,12);px(g,a2,ox,4,18,5,5);
+    px(g,hc,ox,2,28,7,5);px(g,brs,ox,1,27,8,5);px(g,bhl,ox,1,27,4,2);
+    px(g,0xF8EED0,ox,2,26,3,1);
+    R(31,15);
+  }
+}
+
+/* ─── BASEBALL BAT resting/walk only ─── */
+// Attack bat is drawn inside drawSwing() to guarantee arm+bat are connected
+function drawBat(g,ox,state){
+  const BD=0x3C2010,B1=0x9A6E3C,B2=0xD4A96A,BH=0xF0D8A0,BS=0x6B4020,GT=0x1A0C04;
+  const knob=(cx,cy,r)=>{
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+      if(dx*dx+dy*dy<=r*r){const d=Math.sqrt(dx*dx+dy*dy)/r;px(g,d<0.4?BH:d<0.7?B2:d<0.9?B1:BS,ox,cx+dx,cy+dy,1,1);}
+    }
+  };
+  // Only called for rest/walk states now
+  knob(38,3,4);
+  px(g,BD,ox,34,3,10,26);
+  px(g,B1,ox,35,4,7,22);
+  px(g,BH,ox,35,4,2,18);
+  px(g,B2,ox,37,4,3,18);
+  px(g,BS,ox,40,4,2,18);
+  px(g,BD,ox,35,22,7,8);
+  px(g,B1,ox,36,22,5,7);
+  px(g,B2,ox,36,22,2,6);
+  px(g,BS,ox,39,22,2,7);
+  px(g,GT,ox,35,23,6,2);px(g,GT,ox,35,26,6,2);
+  px(g,0x3A2010,ox,36,24,4,2);px(g,0x3A2010,ox,36,27,4,2);
+  knob(38,30,4);
+}
+
+
+
+
+/* ─── KO POSE ─── */
+function drawKO(g,ox,type){
+  const isHero=type==='hero',isHood=type==='hood';
+  // Legs
+  px(g,0x060E20,ox,6,30,30,18);px(g,0x1C3058,ox,7,31,12,16);px(g,0x2A4272,ox,8,31,8,7);
+  px(g,0x091428,ox,16,31,5,16);px(g,0x1C3058,ox,21,32,11,15);px(g,0x2A4272,ox,22,32,7,7);
+  // Boots
+  px(g,0x050510,ox,5,44,14,8);px(g,0x12122A,ox,6,45,13,7);px(g,0x1E1E38,ox,6,45,11,3);
+  px(g,0x050510,ox,24,42,12,8);px(g,0x12122A,ox,25,43,11,7);
+  // Torso
+  if(isHero){
+    px(g,0x04040C,ox,4,15,34,16);px(g,0x0E0E1A,ox,5,16,32,14);px(g,0x1C1C28,ox,6,16,30,5);px(g,0x060610,ox,5,22,32,8);
+    px(g,0xEEEEFF,ox,6,20,2,6);px(g,0xEEEEFF,ox,8,20,3,1);px(g,0xEEEEFF,ox,8,23,3,1);px(g,0xEEEEFF,ox,8,25,3,1);
+  }else{
+    px(g,0x1C1C0C,ox,4,15,34,16);px(g,0x50582E,ox,5,16,32,14);px(g,0x686E3E,ox,6,16,30,5);px(g,0x383E20,ox,5,22,32,8);
+  }
+  // Head on side
+  if(isHero||type==='skin'){
+    px(g,0x1A0A06,ox,22,5,22,13);px(g,0xD08858,ox,23,6,20,11);px(g,0xF2AA80,ox,24,6,18,5);
+    px(g,0x402810,ox,23,9,5,1);px(g,0x111133,ox,25,10,3,2);px(g,0x6C1818,ox,23,13,10,2);
+  }else{
+    px(g,0x020202,ox,22,5,22,13);px(g,0x0C0C0C,ox,23,6,20,11);px(g,0x181818,ox,24,6,18,5);
+    px(g,0x0E1C08,ox,26,9,5,2);
+  }
+  // Arm flopped
+  const ac=isHero?0x0E0E1A:0x50582E;
+  px(g,isHero?0x04040C:0x1C1C0C,ox,22,22,7,14);px(g,ac,ox,23,23,6,13);
+  const hn=isHero?0xE09060:(type==='skin'?0xE09060:0x242424);
+  px(g,hn,ox,23,34,4,5);
+  if(!isHero)px(g,0xCCAA00,ox,23,34,4,4);
+  // Bat on ground (hero only)
+  if(isHero){px(g,0x3C1E04,ox,0,38,32,5);px(g,0x7C5212,ox,0,39,30,4);px(g,0xB8844A,ox,0,39,24,1);}
+}
+
+/* ─── BACKGROUNDS ─── */
+function buildBgTex(scene,idx){
+  const BW=400,BH=280,bg=scene.make.graphics({add:false});
+  // ── RUELLE ──────────────────────────────────────────────
+  if(idx===0){
+    // Sky / ambient
+    bg.fillStyle(0x05060E);bg.fillRect(0,0,BW,BH);
+
+    // ── BRICK WALL (main) ──
+    const brickW=32,brickH=14,mortarV=2,mortarH=2;
+    for(let row=0;row<Math.ceil(BH/brickH);row++){
+      const offset=(row%2)*16;
+      for(let col=-1;col<Math.ceil(BW/brickW)+1;col++){
+        const bx=col*brickW+offset,by=row*(brickH+mortarV);
+        // Brick base colour with slight variation
+        const shade=(row*7+col*3)%5;
+        const bc=[0x1A1018,0x1C1020,0x18101A,0x1E1222,0x161018][shade];
+        bg.fillStyle(bc);bg.fillRect(bx,by,brickW-mortarH,brickH);
+        // Mortar (gap colour)
+        bg.fillStyle(0x0A090E);bg.fillRect(bx+brickW-mortarH,by,mortarH,brickH);
+        bg.fillStyle(0x0A090E);bg.fillRect(bx,by+brickH,brickW,mortarV);
+        // Subtle edge highlight on top-left of each brick
+        bg.fillStyle(0x26182E);bg.fillRect(bx,by,brickW-mortarH,1);
+        bg.fillStyle(0x26182E);bg.fillRect(bx,by,1,brickH);
+      }
+    }
+
+    // ── DOOR #1 (left) ── heavy industrial metal door
+    const d1x=38,d1y=100,d1w=52,d1h=BH-100;
+    bg.fillStyle(0x101018);bg.fillRect(d1x-3,d1y-3,d1w+6,d1h+3);  // shadow
+    bg.fillStyle(0x2A2836);bg.fillRect(d1x,d1y,d1w,d1h);           // door face
+    bg.fillStyle(0x1C1C28);bg.fillRect(d1x+2,d1y+2,d1w-4,d1h-2);  // recessed panel
+    bg.fillStyle(0x38364A);bg.fillRect(d1x,d1y,d1w,4);             // top frame
+    bg.fillStyle(0x38364A);bg.fillRect(d1x,d1y,4,d1h);             // left frame
+    bg.fillStyle(0x38364A);bg.fillRect(d1x+d1w-4,d1y,4,d1h);       // right frame
+    // Door panels (recessed)
+    bg.fillStyle(0x161622);bg.fillRect(d1x+8,d1y+14,d1w-16,40);
+    bg.fillStyle(0x28263A);bg.fillRect(d1x+8,d1y+14,d1w-16,2);
+    bg.fillStyle(0x161622);bg.fillRect(d1x+8,d1y+64,d1w-16,55);
+    bg.fillStyle(0x28263A);bg.fillRect(d1x+8,d1y+64,d1w-16,2);
+    // Door handle
+    bg.fillStyle(0x706870);bg.fillRect(d1x+d1w-14,d1y+d1h/2-8,6,16);
+    bg.fillStyle(0x9898A0);bg.fillRect(d1x+d1w-13,d1y+d1h/2-6,4,12);
+    // Peeling paint strip
+    bg.fillStyle(0x0E0E18);bg.fillRect(d1x+18,d1y+30,3,22);
+
+    // ── DOOR #2 (right) ── roll-up shutter
+    const d2x=310,d2y=80,d2w=70,d2h=BH-80;
+    bg.fillStyle(0x0C0C14);bg.fillRect(d2x-3,d2y-3,d2w+6,d2h+3);  // shadow
+    bg.fillStyle(0x1E2030);bg.fillRect(d2x,d2y,d2w,d2h);
+    // Horizontal shutter slats
+    for(let sy=d2y;sy<d2y+d2h;sy+=9){
+      bg.fillStyle(0x282A3A);bg.fillRect(d2x,sy,d2w,8);
+      bg.fillStyle(0x1A1C2A);bg.fillRect(d2x,sy+7,d2w,2);
+      bg.fillStyle(0x2E3040);bg.fillRect(d2x,sy,d2w,1);
+    }
+    // Side rails
+    bg.fillStyle(0x383A4A);bg.fillRect(d2x,d2y,5,d2h);
+    bg.fillStyle(0x383A4A);bg.fillRect(d2x+d2w-5,d2y,5,d2h);
+    bg.fillStyle(0x484A5A);bg.fillRect(d2x,d2y,5,2);
+    bg.fillStyle(0x484A5A);bg.fillRect(d2x+d2w-5,d2y,5,2);
+    // Handle bar
+    bg.fillStyle(0x484A5A);bg.fillRect(d2x+10,d2y+d2h-20,d2w-20,8);
+    bg.fillStyle(0x5A5C6E);bg.fillRect(d2x+10,d2y+d2h-20,d2w-20,2);
+
+    // ── WINDOW (above door 1) ──
+    const wx=40,wy=50,ww=48,wh=42;
+    bg.fillStyle(0x101018);bg.fillRect(wx-2,wy-2,ww+4,wh+4);  // frame
+    bg.fillStyle(0x0E1A24);bg.fillRect(wx,wy,ww,wh);           // glass (dark)
+    bg.fillStyle(0x182A36);bg.fillRect(wx,wy,ww,wh/2);         // upper glass lighter
+    bg.fillStyle(0x0A1018);bg.fillRect(wx+ww/2-2,wy,4,wh);     // vertical bar
+    bg.fillStyle(0x0A1018);bg.fillRect(wx,wy+wh/2-2,ww,4);     // horizontal bar
+    bg.fillStyle(0x2A3A46);bg.fillRect(wx-2,wy-2,ww+4,3);      // top frame accent
+    // Light leak from window
+    bg.fillStyle(0x0E1820);bg.fillRect(wx+4,wy+4,ww-8,wh-8);
+
+    // ── OVERHEAD PIPE ──
+    bg.fillStyle(0x1A1820);bg.fillRect(0,56,BW,12);     // pipe body
+    bg.fillStyle(0x26222E);bg.fillRect(0,56,BW,4);      // top highlight
+    bg.fillStyle(0x111018);bg.fillRect(0,65,BW,3);      // bottom shadow
+    // Pipe joints every ~90px
+    [90,180,270,360].forEach(px2=>{
+      bg.fillStyle(0x202028);bg.fillRect(px2-5,52,10,20);
+      bg.fillStyle(0x2C2A34);bg.fillRect(px2-4,52,8,4);
+    });
+
+    // ── VERTICAL DRAINPIPE (right side) ──
+    bg.fillStyle(0x1C1A24);bg.fillRect(292,0,14,BH);
+    bg.fillStyle(0x28262E);bg.fillRect(292,0,5,BH);
+    bg.fillStyle(0x141218);bg.fillRect(304,0,2,BH);
+    // Pipe clamps
+    [40,110,180,240].forEach(py=>{
+      bg.fillStyle(0x242230);bg.fillRect(288,py,20,8);
+      bg.fillStyle(0x2E2C38);bg.fillRect(289,py,18,3);
+    });
+
+    // ── GRAFFITI TAG ──
+    bg.fillStyle(0xFF3300);bg.fillRect(130,90,90,38);
+    bg.fillStyle(0x05060E);bg.fillRect(138,97,74,24);
+    // BSC letters in graffiti
+    bg.fillStyle(0xFF5500);bg.fillRect(142,99,8,18);
+    bg.fillStyle(0xFF5500);bg.fillRect(142,99,14,4);
+    bg.fillStyle(0xFF5500);bg.fillRect(142,107,12,3);
+    bg.fillStyle(0xFF5500);bg.fillRect(142,114,14,3);
+    bg.fillStyle(0xFF5500);bg.fillRect(156,99,6,18);  // S shape (simplified)
+    bg.fillStyle(0xFF5500);bg.fillRect(163,99,12,4);
+    bg.fillStyle(0xFF5500);bg.fillRect(163,99,4,18);
+    bg.fillStyle(0xFF5500);bg.fillRect(163,114,12,3);
+    // Stencil "75" below
+    bg.fillStyle(0xFFAA00);bg.fillRect(158,110,6,8);bg.fillStyle(0xFFAA00);bg.fillRect(164,110,6,8);
+
+    // ── RUBBISH DETAILS ── (lower strip, above floor)
+    bg.fillStyle(0x080810);bg.fillRect(0,BH-48,BW,48);   // dark base
+    // Bin silhouette
+    bg.fillStyle(0x1A1820);bg.fillRect(220,BH-52,34,52);
+    bg.fillStyle(0x222030);bg.fillRect(224,BH-48,26,44);
+    bg.fillStyle(0x1A1820);bg.fillRect(218,BH-56,38,8);  // lid
+    bg.fillStyle(0x222030);bg.fillRect(220,BH-55,34,4);
+    // Cracks / staining on wall near ground
+    bg.fillStyle(0x0A0818);bg.fillRect(70,BH-30,3,30);bg.fillRect(74,BH-18,2,18);bg.fillRect(77,BH-12,2,12);
+
+  }else if(idx===1){
+    // ── LE PUB ─────────────────────────────────────────────
+
+    // Back wall — dark warm wood panelling
+    bg.fillStyle(0x1A0D06);bg.fillRect(0,0,BW,BH);
+    for(let i=0;i<BH;i+=22){
+      bg.fillStyle(0x221006);bg.fillRect(0,i,BW,21);
+      bg.fillStyle(0x100804);bg.fillRect(0,i+21,BW,1);
+    }
+    // Vertical panel dividers
+    for(let x=0;x<BW;x+=50){
+      bg.fillStyle(0x0E0804);bg.fillRect(x,0,2,BH);
+      bg.fillStyle(0x2A1808);bg.fillRect(x+1,0,1,BH);
+    }
+
+    // ── CEILING ──
+    bg.fillStyle(0x0C0806);bg.fillRect(0,0,BW,12);
+    bg.fillStyle(0x180E08);bg.fillRect(0,0,BW,4);
+
+    // ── WARM CEILING LIGHTS (pendant bulbs) ──
+    [60,150,240,330].forEach(lx=>{
+      // Cord
+      bg.fillStyle(0x141010);bg.fillRect(lx+4,4,2,14);
+      // Shade
+      bg.fillStyle(0x3A2808);bg.fillRect(lx,16,10,7);
+      bg.fillStyle(0x4A3410);bg.fillRect(lx+1,16,8,3);
+      // Bulb glow
+      bg.fillStyle(0xFFCC44);bg.fillRect(lx+3,20,4,4);
+      bg.fillStyle(0xFFEE88);bg.fillRect(lx+4,20,2,2);
+      // Warm cone on wall below
+      bg.fillStyle(0x2A1A08);bg.fillRect(lx-10,22,30,18);
+      bg.fillStyle(0x221408);bg.fillRect(lx-6,24,22,12);
+    });
+
+    // ── BACK SHELF UNIT (floor-to-top behind bar) ──
+    const SH = 58; // shelf top Y
+    // Shelf backing (dark wood)
+    bg.fillStyle(0x120A04);bg.fillRect(0,SH,BW,BH-SH);
+    // Shelf frame
+    bg.fillStyle(0x2C1A0A);bg.fillRect(0,SH,BW,5);
+    bg.fillStyle(0x3A2410);bg.fillRect(0,SH,BW,2);
+    // Three shelf rows
+    const shelves = [SH+5, SH+48, SH+91];
+    shelves.forEach(sy=>{
+      bg.fillStyle(0x1E1008);bg.fillRect(0,sy,BW,38);
+      // Shelf plank bottom
+      bg.fillStyle(0x2C1A0A);bg.fillRect(0,sy+36,BW,6);
+      bg.fillStyle(0x3A2410);bg.fillRect(0,sy+36,BW,2);
+      bg.fillStyle(0x120A04);bg.fillRect(0,sy+40,BW,2);
+    });
+
+    // ── BOTTLES on shelves ──
+    // Helper: drawBottle(x, y, w, h, bodyCol, labelCol, capCol)
+    const bottle = (bx,by,bw,bh,body,label,cap,glass)=>{
+      if(glass){
+        // Beer glass / pint
+        bg.fillStyle(body);bg.fillRect(bx,by+6,bw,bh-6);       // glass body
+        bg.fillStyle(0xCCEEFF);bg.fillRect(bx+1,by+6,2,bh-8);  // glass highlight
+        bg.fillStyle(0xF0F8FF);bg.fillRect(bx+1,by+6,bw-2,3);  // foam top
+        bg.fillStyle(0xFFFFFF);bg.fillRect(bx+2,by+6,bw-4,2);  // foam dense
+        bg.fillStyle(0x1A0C04);bg.fillRect(bx,by+bh-2,bw,2);   // base shadow
+        return;
+      }
+      // Neck
+      const nw=Math.max(2,Math.floor(bw*0.38));
+      const nx=bx+Math.floor((bw-nw)/2);
+      bg.fillStyle(body);bg.fillRect(nx,by,nw,Math.floor(bh*0.3));
+      // Shoulder
+      bg.fillStyle(body);bg.fillRect(bx,by+Math.floor(bh*0.28),bw,2);
+      // Body
+      bg.fillStyle(body);bg.fillRect(bx,by+Math.floor(bh*0.28),bw,Math.floor(bh*0.72));
+      // Highlight stripe
+      // highlight handled below
+      const hc = Math.min(body+0x181818, 0xFFFFFF);
+      bg.fillStyle(hc);bg.fillRect(bx+1,by+Math.floor(bh*0.3),1,Math.floor(bh*0.55));
+      // Label
+      if(label){
+        bg.fillStyle(label);
+        bg.fillRect(bx+1,by+Math.floor(bh*0.38),bw-2,Math.floor(bh*0.28));
+        bg.fillStyle(0xFFFFFF);
+        bg.fillRect(bx+2,by+Math.floor(bh*0.40),bw-4,2);
+      }
+      // Cap
+      bg.fillStyle(cap);bg.fillRect(nx-1,by,nw+2,4);
+      bg.fillStyle(0x181818);bg.fillRect(bx,by+Math.floor(bh*0.28),bw,1);
+    };
+
+    // ROW 1 (top shelf) — whisky, gin, rum etc
+    const r1y = shelves[0]+4;
+    const row1 = [
+      {x:4,  w:10,h:30,body:0x8C4A08,label:0xC8A020,cap:0x2A2A2A},
+      {x:16, w:10,h:32,body:0x2A4A1A,label:0xFFFFFF,cap:0x606060},
+      {x:28, w:9, h:28,body:0x4A1A08,label:0xDD4400,cap:0x181818},
+      {x:38, w:10,h:30,body:0x1A2A4A,label:0xCCDDFF,cap:0x404040},
+      {x:50, w:10,h:32,body:0x6A3808,label:0xFFCC00,cap:0x303030},
+      {x:62, w:9, h:28,body:0x2A1A5A,label:0xFFAACC,cap:0x282828},
+      {x:72, w:10,h:30,body:0x3A6A18,label:0xFFEE44,cap:0x222222},
+      {x:83, w:10,h:34,body:0x7A3008,label:0xEEBB00,cap:0x181818},
+      {x:95, w:10,h:28,body:0x1A3A5A,label:0xAAFFEE,cap:0x303030},
+      {x:108,w:9, h:32,body:0x5A2808,label:0xFF6622,cap:0x282828},
+      {x:120,w:10,h:30,body:0x284A1A,label:0xFFFFAA,cap:0x404040},
+      {x:132,w:10,h:28,body:0x4A0808,label:0xFF3300,cap:0x181818},
+      {x:144,w:9, h:32,body:0x1A1A4A,label:0xCCCCFF,cap:0x303030},
+      {x:156,w:10,h:30,body:0x6A5A08,label:0xFFDD22,cap:0x222222},
+      {x:168,w:10,h:28,body:0x2A4A3A,label:0x88FFBB,cap:0x282828},
+      {x:180,w:9, h:34,body:0x5A1808,label:0xFFAA44,cap:0x181818},
+      {x:192,w:10,h:30,body:0x183A5A,label:0x66CCFF,cap:0x383838},
+      {x:204,w:10,h:28,body:0x3A2A08,label:0xDDAA00,cap:0x282828},
+      {x:216,w:9, h:32,body:0x2A1A3A,label:0xEEAAFF,cap:0x303030},
+      {x:228,w:10,h:30,body:0x4A6A08,label:0xAAFF44,cap:0x222222},
+      {x:240,w:10,h:28,body:0x6A2808,label:0xFF8800,cap:0x181818},
+      {x:252,w:9, h:34,body:0x1A3A2A,label:0x44FFCC,cap:0x383838},
+      {x:264,w:10,h:30,body:0x3A1A5A,label:0xCC88FF,cap:0x282828},
+      {x:276,w:10,h:28,body:0x5A4A08,label:0xFFEE88,cap:0x222222},
+      {x:288,w:9, h:32,body:0x2A5A1A,label:0x88FF66,cap:0x303030},
+      {x:300,w:10,h:30,body:0x4A0A08,label:0xFF4422,cap:0x181818},
+      {x:312,w:10,h:28,body:0x1A2A4A,label:0x88CCFF,cap:0x303030},
+      {x:324,w:9, h:34,body:0x6A3A08,label:0xFFAA22,cap:0x181818},
+      {x:336,w:10,h:30,body:0x2A1A4A,label:0xBBAAFF,cap:0x282828},
+      {x:348,w:10,h:28,body:0x3A5A1A,label:0xBBFF77,cap:0x222222},
+      {x:360,w:9, h:32,body:0x5A2008,label:0xFF6633,cap:0x181818},
+      {x:372,w:10,h:30,body:0x183050,label:0x55AADD,cap:0x383838},
+      {x:384,w:10,h:28,body:0x4A3808,label:0xEECC44,cap:0x222222},
+    ];
+    row1.forEach(b=>bottle(b.x,r1y,b.w,b.h,b.body,b.label,b.cap,false));
+
+    // ROW 2 (middle shelf) — mix of bottles + some beer glasses
+    const r2y = shelves[1]+4;
+    const row2 = [
+      {x:5,  w:11,h:28,body:0x7A3A08,label:0xFFBB00,cap:0x181818},
+      {x:18, w:10,h:26,body:0x1A4A2A,label:0x44FF88,cap:0x303030},
+      {x:30, w:12,h:22,body:0xC8A830,label:0,cap:0,glass:true},  // pint
+      {x:44, w:10,h:28,body:0x3A0808,label:0xFF2200,cap:0x181818},
+      {x:56, w:10,h:26,body:0x2A1A5A,label:0xDD88FF,cap:0x282828},
+      {x:68, w:12,h:22,body:0xD4AA40,label:0,cap:0,glass:true},  // pint
+      {x:82, w:10,h:28,body:0x4A6A18,label:0xCCFF44,cap:0x222222},
+      {x:94, w:10,h:26,body:0x5A2808,label:0xFF7733,cap:0x181818},
+      {x:106,w:12,h:22,body:0xCC9A28,label:0,cap:0,glass:true},
+      {x:120,w:10,h:28,body:0x1A2A5A,label:0x88AAFF,cap:0x303030},
+      {x:132,w:10,h:26,body:0x3A5A08,label:0xAAFF55,cap:0x222222},
+      {x:144,w:12,h:22,body:0xD0A830,label:0,cap:0,glass:true},
+      {x:158,w:10,h:28,body:0x6A2A08,label:0xFF9922,cap:0x181818},
+      {x:170,w:10,h:26,body:0x1A3A4A,label:0x55DDFF,cap:0x383838},
+      {x:182,w:12,h:22,body:0xC8A428,label:0,cap:0,glass:true},
+      {x:196,w:10,h:28,body:0x3A1A4A,label:0xCC99FF,cap:0x282828},
+      {x:208,w:10,h:26,body:0x5A4408,label:0xFFDD66,cap:0x222222},
+      {x:220,w:12,h:22,body:0xD4AC34,label:0,cap:0,glass:true},
+      {x:234,w:10,h:28,body:0x2A5A18,label:0x77FF99,cap:0x303030},
+      {x:246,w:10,h:26,body:0x4A0808,label:0xFF3311,cap:0x181818},
+      {x:258,w:12,h:22,body:0xCCA830,label:0,cap:0,glass:true},
+      {x:272,w:10,h:28,body:0x183858,label:0x44BBFF,cap:0x383838},
+      {x:284,w:10,h:26,body:0x6A3A08,label:0xFFAA33,cap:0x181818},
+      {x:296,w:12,h:22,body:0xD0A42C,label:0,cap:0,glass:true},
+      {x:310,w:10,h:28,body:0x2A1A4A,label:0xAA88FF,cap:0x282828},
+      {x:322,w:10,h:26,body:0x3A5A18,label:0xBBFF66,cap:0x222222},
+      {x:334,w:12,h:22,body:0xC8A030,label:0,cap:0,glass:true},
+      {x:348,w:10,h:28,body:0x5A2008,label:0xFF5522,cap:0x181818},
+      {x:360,w:10,h:26,body:0x1A2A4A,label:0x77CCFF,cap:0x303030},
+      {x:372,w:12,h:22,body:0xCCA828,label:0,cap:0,glass:true},
+      {x:386,w:10,h:28,body:0x4A3808,label:0xEECC55,cap:0x222222},
+    ];
+    row2.forEach(b=>bottle(b.x,r2y,b.w,b.h,b.body,b.label,b.cap,b.glass||false));
+
+    // ROW 3 (lower shelf) — bottles on bar counter top
+    const r3y = shelves[2]+4;
+    const row3 = [
+      {x:8,  w:12,h:24,body:0x7A3008,label:0xFFAA00,cap:0x181818},
+      {x:22, w:11,h:22,body:0x1A4A1A,label:0x55FF88,cap:0x222222},
+      {x:35, w:12,h:24,body:0x2A1A5A,label:0xCC88FF,cap:0x282828},
+      {x:49, w:11,h:22,body:0x4A0808,label:0xFF2200,cap:0x181818},
+      {x:62, w:12,h:24,body:0x183858,label:0x44BBFF,cap:0x383838},
+      {x:76, w:11,h:22,body:0x5A4008,label:0xFFCC22,cap:0x181818},
+      {x:89, w:12,h:24,body:0x3A5A08,label:0xAAFF44,cap:0x222222},
+      {x:103,w:11,h:22,body:0x5A1A08,label:0xFF6633,cap:0x181818},
+      {x:116,w:12,h:24,body:0x1A2A5A,label:0x88AAFF,cap:0x303030},
+      {x:130,w:11,h:22,body:0x6A3808,label:0xFFBB33,cap:0x181818},
+      {x:143,w:12,h:24,body:0x2A4A2A,label:0x88FF99,cap:0x303030},
+      {x:157,w:11,h:22,body:0x3A1A4A,label:0xDD99FF,cap:0x282828},
+      {x:170,w:12,h:24,body:0x5A2808,label:0xFF8833,cap:0x181818},
+      {x:184,w:11,h:22,body:0x183050,label:0x55CCEE,cap:0x383838},
+      {x:197,w:12,h:24,body:0x4A3A08,label:0xEEDD44,cap:0x222222},
+      {x:211,w:11,h:22,body:0x2A1A3A,label:0xBBAAFF,cap:0x282828},
+      {x:224,w:12,h:24,body:0x3A5A18,label:0xBBFF66,cap:0x222222},
+      {x:238,w:11,h:22,body:0x6A2808,label:0xFF9922,cap:0x181818},
+      {x:251,w:12,h:24,body:0x1A3A4A,label:0x55DDCC,cap:0x383838},
+      {x:265,w:11,h:22,body:0x4A0A08,label:0xFF4422,cap:0x181818},
+      {x:278,w:12,h:24,body:0x5A4808,label:0xFFEE66,cap:0x222222},
+      {x:292,w:11,h:22,body:0x1A4A2A,label:0x44FF99,cap:0x303030},
+      {x:305,w:12,h:24,body:0x3A1A5A,label:0xCC88FF,cap:0x282828},
+      {x:319,w:11,h:22,body:0x6A3208,label:0xFFAA44,cap:0x181818},
+      {x:332,w:12,h:24,body:0x183A5A,label:0x44AAFF,cap:0x383838},
+      {x:346,w:11,h:22,body:0x4A5808,label:0xDDFF44,cap:0x222222},
+      {x:359,w:12,h:24,body:0x5A1808,label:0xFF5544,cap:0x181818},
+      {x:373,w:11,h:22,body:0x2A3A4A,label:0x88CCEE,cap:0x303030},
+      {x:386,w:12,h:24,body:0x4A3208,label:0xEEBB55,cap:0x181818},
+    ];
+    row3.forEach(b=>bottle(b.x,r3y,b.w,b.h,b.body,b.label,b.cap,false));
+
+    // ── BAR COUNTER (foreground) ──
+    const CTR = 172; // counter top Y
+    // Counter top surface
+    bg.fillStyle(0x1A0C06);bg.fillRect(0,CTR,BW,BH-CTR);
+    bg.fillStyle(0x3A2010);bg.fillRect(0,CTR,BW,10);       // top edge bright wood
+    bg.fillStyle(0x4A2C14);bg.fillRect(0,CTR,BW,4);
+    bg.fillStyle(0x5C3818);bg.fillRect(0,CTR,BW,2);         // very top highlight
+    bg.fillStyle(0x2A1808);bg.fillRect(0,CTR+10,BW,4);      // sub-edge shadow
+    // Counter front panel
+    bg.fillStyle(0x120804);bg.fillRect(0,CTR+14,BW,BH-CTR-14);
+    bg.fillStyle(0x1C0E06);bg.fillRect(0,CTR+14,BW,BH-CTR-14);
+    // Vertical panel lines on counter front
+    for(let cx=0;cx<BW;cx+=40){
+      bg.fillStyle(0x0C0604);bg.fillRect(cx,CTR+14,2,BH-CTR-14);
+      bg.fillStyle(0x221208);bg.fillRect(cx+1,CTR+14,1,BH-CTR-14);
+    }
+    // Counter top — glasses + bottles ON the bar
+    const barBottles = [
+      {x:30, w:9, h:20,body:0x7A3008,label:0xFFAA00,cap:0x181818},
+      {x:41, w:9, h:20,body:0x2A1A5A,label:0xCC88FF,cap:0x282828},
+      {x:100,w:10,h:18,body:0x1A4A1A,label:0x44FF88,cap:0x222222},
+      {x:170,w:9, h:20,body:0x4A0808,label:0xFF2200,cap:0x181818},
+      {x:240,w:10,h:22,body:0xC8A428,label:0,cap:0,glass:true},
+      {x:252,w:10,h:22,body:0xCC9830,label:0,cap:0,glass:true},
+      {x:300,w:9, h:20,body:0x5A2808,label:0xFF8833,cap:0x181818},
+      {x:340,w:10,h:22,body:0xD0A430,label:0,cap:0,glass:true},
+      {x:360,w:9, h:20,body:0x183858,label:0x44AAFF,cap:0x383838},
+    ];
+    barBottles.forEach(b=>bottle(b.x,CTR-b.h+8,b.w,b.h,b.body,b.label,b.cap,b.glass||false));
+
+    // Tap handles on bar counter
+    [80,160].forEach(tx=>{
+      bg.fillStyle(0x281808);bg.fillRect(tx,CTR-18,6,18);
+      bg.fillStyle(0x3A2410);bg.fillRect(tx+1,CTR-18,4,16);
+      bg.fillStyle(0x181210);bg.fillRect(tx-2,CTR-26,10,10);  // tap head
+      bg.fillStyle(0x241818);bg.fillRect(tx-1,CTR-25,8,8);
+      bg.fillStyle(0xCC2200);bg.fillRect(tx,CTR-24,6,5);      // coloured badge
+      bg.fillStyle(0xFF4400);bg.fillRect(tx+1,CTR-24,4,2);
+    });
+
+    // Ambient glow from lights on back wall
+    bg.fillStyle(0x1A1006);bg.fillRect(40,24,30,BH/2|0);
+    bg.fillStyle(0x1A1006);bg.fillRect(130,24,30,BH/2|0);
+    bg.fillStyle(0x1A1006);bg.fillRect(220,24,30,BH/2|0);
+    bg.fillStyle(0x1A1006);bg.fillRect(310,24,30,BH/2|0);
+
+  }else{
+    bg.fillStyle(0x04090A);bg.fillRect(0,0,BW,BH);
+    bg.fillStyle(0x0E181C);bg.fillRect(0,0,BW,Math.floor(BH*.55));
+    for(let i=0;i<7;i++){bg.fillStyle(0x0A1418);bg.fillRect(0,i*23,BW,21);}
+    bg.fillStyle(0x182018);bg.fillRect(0,0,60,Math.floor(BH*.55));bg.fillStyle(0x182018);bg.fillRect(340,0,60,Math.floor(BH*.55));
+    for(let x=0;x<BW;x+=20){bg.fillStyle(0x243028);bg.fillRect(x,Math.floor(BH*.52),4,BH);}
+    bg.fillStyle(0x243028);bg.fillRect(0,Math.floor(BH*.52),BW,5);
+    bg.fillStyle(0x081A08);bg.fillRect(0,0,BW,Math.floor(BH*.18));bg.fillStyle(0x0C220C);bg.fillRect(0,0,BW,Math.floor(BH*.06));
+  }
+  bg.generateTexture('bg'+idx,BW,BH);bg.destroy();
+  const fl=scene.make.graphics({add:false}),fc=[0x10121C,0x1A1006,0x10181A][idx];
+  fl.fillStyle(fc);fl.fillRect(0,0,400,175);
+  fl.fillStyle(fc-0x040404);fl.fillRect(0,0,400,8);
+  fl.fillStyle(fc-0x080808);fl.fillRect(0,0,400,2);
+  fl.generateTexture('floor'+idx,400,175);fl.destroy();
+}
+
+/* ─── TEXTURE ASSEMBLY ─── */
+function buildHeroTex(scene){
+  const NF=8,g=scene.make.graphics({add:false});
+  ['idle','walk1','walk2','atk0','atk1','atk2','hurt','ko'].forEach((st,fi)=>{
+    const ox=fi*FWS;
+    if(st==='ko'){drawKO(g,ox,'hero');return;}
+    const bs=st.startsWith('atk')?st:(st==='walk1'||st==='walk2')?'walk':'rest';
+    const lp=st==='walk1'?'walk1':st==='walk2'?'walk2':st==='hurt'?'hurt':'idle';
+    // For rest/walk: bat behind body. For atk: bat+arms drawn LAST so always visible.
+    drawHeadSkin(g,ox,st==='hurt');drawHoodie(g,ox);
+    drawLegs(g,ox,lp);drawBoots(g,ox,lp);
+    if(!st.startsWith('atk')) drawHeroArms(g,ox,st);
+    // Attack: arm+bat drawn together last, always on top
+    if(st.startsWith('atk')) drawSwing(g,ox,st);
+  });
+  g.generateTexture('hero',FWS*NF,FHS);g.destroy();
+  const t=scene.textures.get('hero');for(let i=0;i<NF;i++)t.add(i,0,i*FWS,0,FWS,FHS);
+}
+
+function buildEnemyTex(scene,key,hasSkin){
+  const NF=6,g=scene.make.graphics({add:false});
+  ['idle','walk1','walk2','atk','hurt','ko'].forEach((st,fi)=>{
+    const ox=fi*FWS;
+    if(st==='ko'){drawKO(g,ox,hasSkin?'skin':'hood');return;}
+    hasSkin?drawHeadSkin(g,ox,st==='hurt'):drawHeadHood(g,ox);
+    drawBomber(g,ox);drawEnemyArms(g,ox,st,hasSkin);
+    const lp=st==='walk1'?'walk1':st==='walk2'?'walk2':st==='hurt'?'hurt':'idle';
+    drawLegs(g,ox,lp);drawBoots(g,ox,lp);
+  });
+  g.generateTexture(key,FWS*NF,FHS);g.destroy();
+  const t=scene.textures.get(key);for(let i=0;i<NF;i++)t.add(i,0,i*FWS,0,FWS,FHS);
+}
+
+/* ═══════════════ BOOT ═══════════════ */
+class BootScene extends Phaser.Scene{
+  constructor(){super('Boot');}
+  create(){
+    buildHeroTex(this);buildEnemyTex(this,'eskin',true);buildEnemyTex(this,'ehood',false);
+    buildBgTex(this,0);buildBgTex(this,1);buildBgTex(this,2);
+    this.scene.start('Menu');
+  }
+}
+
+/* ═══════════════ MENU ═══════════════ */
+class MenuScene extends Phaser.Scene{
+  constructor(){super('Menu');}
+  create(){
+    this.add.tileSprite(0,0,GW,280,'bg0').setOrigin(0,0).setAlpha(0.55);
+    this.add.tileSprite(0,280,GW,170,'floor0').setOrigin(0,0).setAlpha(0.65);
+    this.add.rectangle(0,0,GW,GH,0x000000,0.48).setOrigin(0,0);
+    this.add.text(GW/2,GH/2-92,'BSC',{fontFamily:'monospace',fontSize:100,color:'#FFFFFF',stroke:'#000',strokeThickness:10}).setOrigin(0.5);
+    this.add.text(GW/2,GH/2-4,'FIGHTER',{fontFamily:'monospace',fontSize:38,color:'#FF4400',stroke:'#000',strokeThickness:6}).setOrigin(0.5);
+    const b=this.add.text(GW/2,GH/2+64,'▶  ESPACE / TOUCHE POUR DÉMARRER  ◀',{fontFamily:'monospace',fontSize:13,color:'#FFD700'}).setOrigin(0.5);
+    this.tweens.add({targets:b,alpha:0.1,duration:520,yoyo:true,repeat:-1});
+    this.add.text(GW/2,GH-16,'Flèches/WASD : mouvement   Z / ESPACE : frappe   X : esquive',{fontFamily:'monospace',fontSize:10,color:'#505060'}).setOrigin(0.5);
+    const go=()=>{if(!this._g){this._g=true;this.scene.start('Game',{level:0,heroHp:100});}};
+    this.input.keyboard.once('keydown-SPACE',go);this.input.once('pointerdown',go);
+  }
+}
+
+/* ═══════════════ GAME ═══════════════ */
+class GameScene extends Phaser.Scene{
+  constructor(){super('Game');}
+  init(d){this.levelIdx=d.level??0;this.startHp=d.heroHp??100;}
+
+  create(){
+    const lvl=this.lvl=LEVELS[this.levelIdx];
+    this._dt=0;this._delta=16;this.camX=0;this.gameOver=false;this.levelDone=false;this.enemies=[];
+
+    this.rooms=[
+      {tx:80, lx:720, spawned:false},
+      {tx:880,lx:1580,spawned:false},
+      {tx:1700,lx:2400,spawned:false},
+    ].slice(0,lvl.waves);
+
+    this.bgTile   =this.add.tileSprite(0,0,GW,280,'bg'+this.levelIdx).setOrigin(0,0);
+    this.floorTile=this.add.tileSprite(0,280,GW,170,'floor'+this.levelIdx).setOrigin(0,0);
+
+    this.add.text(GW/2,12,lvl.name,{fontFamily:'monospace',fontSize:14,color:'#FFAA00',stroke:'#000',strokeThickness:3}).setOrigin(0.5,0).setDepth(200).setScrollFactor(0);
+
+    // HERO
+    const h=this.hero={x:130,y:FLR_MID,hp:this.startHp,state:'idle',facing:1,atkTimer:0,atkCooldown:0,dodgeTimer:0,invulnTimer:0,atkHit:false,dodgeVx:0};
+    h.shadow=this.add.ellipse(0,0,44,12,0x000000,0.38).setDepth(1);
+    h.spr=this.add.sprite(0,0,'hero',0).setOrigin(0.5,1).setDepth(2);
+
+    // INPUT
+    this.keys=this.input.keyboard.addKeys({
+      up:Phaser.Input.Keyboard.KeyCodes.UP,down:Phaser.Input.Keyboard.KeyCodes.DOWN,
+      left:Phaser.Input.Keyboard.KeyCodes.LEFT,right:Phaser.Input.Keyboard.KeyCodes.RIGHT,
+      W:Phaser.Input.Keyboard.KeyCodes.W,A:Phaser.Input.Keyboard.KeyCodes.A,
+      S:Phaser.Input.Keyboard.KeyCodes.S,D:Phaser.Input.Keyboard.KeyCodes.D,
+      Z:Phaser.Input.Keyboard.KeyCodes.Z,X:Phaser.Input.Keyboard.KeyCodes.X,
+      SPC:Phaser.Input.Keyboard.KeyCodes.SPACE,
+    });
+    this.ti={left:false,right:false,up:false,down:false,atkNow:false,dodgeNow:false};
+
+    // HERO HP BAR (left)
+    this.add.rectangle(10,10,204,18,0x000000,0.75).setOrigin(0,0).setDepth(200).setScrollFactor(0);
+    this.add.rectangle(12,12,200,14,0x330000).setOrigin(0,0).setDepth(201).setScrollFactor(0);
+    this.heroHpBar=this.add.rectangle(12,12,200,14,0xDD2200).setOrigin(0,0).setDepth(202).setScrollFactor(0);
+    this.add.text(12,28,'BSC',{fontFamily:'monospace',fontSize:10,color:'#FFF'}).setDepth(203).setScrollFactor(0);
+
+    // ENEMY HP BAR (right) – cumulative
+    this.add.rectangle(GW-214,10,204,18,0x000000,0.75).setOrigin(0,0).setDepth(200).setScrollFactor(0);
+    this.add.rectangle(GW-212,12,200,14,0x1A0000).setOrigin(0,0).setDepth(201).setScrollFactor(0);
+    this.enemyHpBar=this.add.rectangle(GW-12,12,200,14,0xFF2200).setOrigin(1,0).setDepth(202).setScrollFactor(0);
+    this.add.text(GW-12,30,'TREVOR & LES FDP',{fontFamily:'monospace',fontSize:15,color:'#FF5533',stroke:'#000',strokeThickness:3}).setOrigin(1,0).setDepth(203).setScrollFactor(0);
+
+    this.add.text(GW/2,10,'Z/ESP frappe   X esquive',{fontFamily:'monospace',fontSize:10,color:'#404050'}).setOrigin(0.5,0).setDepth(200).setScrollFactor(0);
+
+    this.createTouchControls();
+    // Separate graphics object for the bat — drawn in world space, always visible
+    this.batGfx = this.add.graphics();
+    this.rooms[0].spawned=true;this.spawnRoom(0);
+  }
+
+  createTouchControls(){
+    const ti=this.ti,al=0.65;
+    // D-PAD: larger, anchored to bottom-left corner
+    const SZ=82,dpX=100,dpY=GH-46;
+    const btn=(x,y,w,h,col,lbl,dw,up)=>{
+      const r=this.add.rectangle(x,y,w,h,col,al).setInteractive().setDepth(300).setScrollFactor(0);
+      this.add.text(x,y,lbl,{fontFamily:'monospace',fontSize:26,color:'#FFFFFF'}).setOrigin(0.5).setDepth(301).setScrollFactor(0);
+      r.on('pointerdown',dw).on('pointerup',up).on('pointerout',up);
+    };
+    btn(dpX-SZ, dpY,    SZ,SZ, 0x1A2B33,'◀', ()=>ti.left=true,  ()=>ti.left=false);
+    btn(dpX+SZ, dpY,    SZ,SZ, 0x1A2B33,'▶', ()=>ti.right=true, ()=>ti.right=false);
+    btn(dpX,    dpY-SZ, SZ,SZ, 0x1A2B33,'▲', ()=>ti.up=true,    ()=>ti.up=false);
+    btn(dpX,    dpY,    SZ,SZ, 0x1A2B33,'▼', ()=>ti.down=true,  ()=>ti.down=false);
+
+    // ACTION BUTTONS: anchored to bottom-right corner
+    const ay=GH-46;
+    const ab=this.add.rectangle(GW-72,ay,108,108,0x4A0000,al+0.1).setInteractive().setDepth(300).setScrollFactor(0);
+    this.add.text(GW-72,ay-12,'FRAPPE',{fontFamily:'monospace',fontSize:15,color:'#FF9999',stroke:'#000',strokeThickness:2}).setOrigin(0.5).setDepth(301).setScrollFactor(0);
+    this.add.text(GW-72,ay+12,'Z / SPC',{fontFamily:'monospace',fontSize:12,color:'#FF5555'}).setOrigin(0.5).setDepth(301).setScrollFactor(0);
+    ab.on('pointerdown',()=>ti.atkNow=true);
+
+    const db=this.add.rectangle(GW-218,ay,86,86,0x001A33,al).setInteractive().setDepth(300).setScrollFactor(0);
+    this.add.text(GW-218,ay-10,'ESQ',{fontFamily:'monospace',fontSize:18,color:'#99BBFF',stroke:'#000',strokeThickness:2}).setOrigin(0.5).setDepth(301).setScrollFactor(0);
+    this.add.text(GW-218,ay+12,'X',  {fontFamily:'monospace',fontSize:13,color:'#6688CC'}).setOrigin(0.5).setDepth(301).setScrollFactor(0);
+    db.on('pointerdown',()=>ti.dodgeNow=true);
+  }
+
+  spawnRoom(ri){
+    const lvl=this.lvl,base=this.rooms[ri].tx+360;
+    const positions=[[base,FLR_MID-25],[base+140,FLR_MID+28],[base+70,FLR_MID-10]];
+    const types=['eskin','ehood','ehood'];
+    const personalities=['direct','flanker','rush'];
+    positions.forEach((p,i)=>{
+      const e={x:p[0],y:p[1],hp:lvl.ehp,maxHp:lvl.ehp,state:'idle',facing:-1,
+        atkCooldown:1000+i*450+Math.random()*600,atkTimer:0,type:types[i],room:ri,
+        personality:personalities[i],moveTimer:Phaser.Math.Between(0,3000),
+        waitTimer:personalities[i]==='rush'?2200+Math.random()*1000:0};
+      e.shadow=this.add.ellipse(0,0,38,11,0x000000,0.32).setDepth(1);
+      e.spr=this.add.sprite(0,0,e.type,0).setOrigin(0.5,1);
+      e.hpBg  =this.add.rectangle(0,0,38,4,0x220000).setOrigin(0.5,0.5).setDepth(500);
+      e.hpFill=this.add.rectangle(0,0,38,4,0xFF2200).setOrigin(0.5,0.5).setDepth(501);
+      this.enemies.push(e);
+    });
+    this.refreshEnemyBar();
+  }
+
+  refreshEnemyBar(){
+    const cur=this.enemies.reduce((s,e)=>s+Math.max(0,e.hp),0);
+    const max=this.enemies.reduce((s,e)=>s+e.maxHp,0)||1;
+    this.enemyHpBar.scaleX=cur/max;
+  }
+
+  update(time,delta){
+    if(this.gameOver||this.levelDone)return;
+    this._dt=delta/1000;this._delta=delta;
+    this.updateHero();this.updateEnemies();
+    this.checkRoomTriggers();this.checkRoomClear();
+    this.updateCamera();this.renderAll();
+  }
+
+  updateHero(){
+    const h=this.hero,k=this.keys,ti=this.ti,dt=this._dt,delta=this._delta;
+    const left =k.left.isDown ||k.A.isDown ||ti.left;
+    const right=k.right.isDown||k.D.isDown ||ti.right;
+    const up   =k.up.isDown   ||k.W.isDown ||ti.up;
+    const down =k.down.isDown ||k.S.isDown ||ti.down;
+    const atk  =Phaser.Input.Keyboard.JustDown(k.Z)||Phaser.Input.Keyboard.JustDown(k.SPC)||ti.atkNow;
+    const dodge=Phaser.Input.Keyboard.JustDown(k.X)||ti.dodgeNow;
+    ti.atkNow=false;ti.dodgeNow=false;
+    if(h.atkTimer   >0)h.atkTimer   -=delta;
+    if(h.atkCooldown>0)h.atkCooldown-=delta;
+    if(h.dodgeTimer >0)h.dodgeTimer -=delta;
+    if(h.invulnTimer>0)h.invulnTimer-=delta;
+    if(h.state==='ko')return;
+    if(h.state==='hurt'){if(h.invulnTimer<=0)h.state='idle';return;}
+    if(h.state==='atk'){
+      if(h.atkTimer<150&&!h.atkHit){h.atkHit=true;this.heroAttack();}
+      if(h.atkTimer<=0)h.state='idle';
+      return;
+    }
+    if(h.state==='dodge'){
+      if(h.dodgeTimer<=0)h.state='idle';
+      else{h.x+=h.dodgeVx*dt;h.y=Phaser.Math.Clamp(h.y,FLR_TOP+20,FLR_BOT);}
+      return;
+    }
+    if(dodge&&h.atkCooldown<=0){
+      h.state='dodge';h.dodgeTimer=280;h.atkCooldown=350;h.invulnTimer=280;
+      h.dodgeVx=(right?1:left?-1:h.facing)*310;return;
+    }
+    if(atk&&h.atkCooldown<=0){
+      h.state='atk';h.atkTimer=460;h.atkCooldown=570;h.atkHit=false;return;
+    }
+    let vx=0,vy=0;
+    if(left){vx=-135;h.facing=-1;}if(right){vx=135;h.facing=1;}
+    if(up)vy=-80;if(down)vy=80;
+    h.x+=vx*dt;h.y+=vy*dt;
+    h.y=Phaser.Math.Clamp(h.y,FLR_TOP+20,FLR_BOT);
+    h.x=Phaser.Math.Clamp(h.x,this.camX+28,this.getLockX());
+    h.state=(vx||vy)?'walk':'idle';
+  }
+
+  getLockX(){
+    for(let ri=this.rooms.length-1;ri>=0;ri--){
+      if(!this.rooms[ri].spawned)continue;
+      if(this.enemies.filter(e=>e.room===ri&&e.state!=='ko').length>0)return this.rooms[ri].lx;
+    }
+    return WORLD_W-30;
+  }
+
+  heroAttack(){
+    const h=this.hero;
+    this.enemies.forEach(e=>{
+      if(e.state==='ko')return;
+      const dx=e.x-h.x,dy=e.y-h.y;
+      if(Math.abs(dy)>74||Math.sign(dx)!==h.facing||Math.abs(dx)>115)return;
+      this.hitEnemy(e,26);
+    });
+  }
+
+  hitEnemy(e,dmg){
+    e.hp=Math.max(0,e.hp-dmg);
+    if(e.hp===0)e.state='ko';
+    else{e.state='hurt';this.time.delayedCall(300,()=>{if(e.state==='hurt')e.state='idle';});}
+    e.x+=Math.sign(e.x-this.hero.x||this.hero.facing)*50;
+    e.spr.setTint(0xFFFFFF);this.time.delayedCall(80,()=>e.spr.clearTint());
+    e.hpFill.scaleX=e.hp/e.maxHp;this.refreshEnemyBar();
+    const pool=['POW!','BAM!','CRACK!','SMASH!','K.O!'];
+    const t=this.add.text(e.x-this.camX,e.y-FHS-8,pool[Math.floor(Math.random()*pool.length)],{fontFamily:'monospace',fontSize:16,color:'#FFF',stroke:'#CC0000',strokeThickness:3}).setOrigin(0.5).setDepth(600);
+    this.tweens.add({targets:t,y:t.y-50,alpha:0,duration:620,ease:'Power2',onComplete:()=>t.destroy()});
+  }
+
+  hitHero(dmg){
+    const h=this.hero;
+    if(h.invulnTimer>0||h.state==='ko')return;
+    h.hp=Math.max(0,h.hp-dmg);h.invulnTimer=720;
+    this.heroHpBar.scaleX=h.hp/100;
+    this.cameras.main.shake(170,0.007);
+    if(h.hp===0){h.state='ko';this.time.delayedCall(1400,()=>this.doGameOver());}
+    else{h.state='hurt';h.spr.setTint(0xFF3333);this.time.delayedCall(230,()=>h.spr.clearTint());}
+  }
+
+  updateEnemies(){
+    const h=this.hero,lvl=this.lvl,dt=this._dt,delta=this._delta;
+    const atkCount=this.enemies.filter(e=>e.state==='atk').length;
+    this.enemies.forEach((e,idx)=>{
+      if(e.state==='ko'||e.state==='hurt')return;
+      e.atkCooldown-=delta;if(e.moveTimer>0)e.moveTimer-=delta;
+      if(e.personality==='rush'&&e.waitTimer>0){e.waitTimer-=delta;e.state='idle';return;}
+      if(e.state==='atk'){
+        e.atkTimer-=delta;
+        if(e.atkTimer<=0){
+          e.state='idle';
+          const dx=h.x-e.x,dy=h.y-e.y;
+          if(Math.abs(dx)<80&&Math.abs(dy)<62&&Math.sign(dx)===e.facing)this.hitHero(lvl.edmg);
+        }
+        return;
+      }
+      const dx=h.x-e.x,dy=h.y-e.y,dist=Math.hypot(dx,dy);
+      e.facing=dx>0?1:-1;
+      if(lvl.ai==='hard'&&h.state==='atk'&&dist<130&&Math.random()<0.008){e.x-=e.facing*70;return;}
+      if(lvl.ai==='aggro'&&h.state==='atk'&&dist<120&&Math.random()<0.007){e.x-=e.facing*60;return;}
+      const maxAtk=lvl.ai==='coord'?2:3,canAtk=e.atkCooldown<=0&&atkCount<maxAtk;
+      if(dist<70&&canAtk){
+        e.state='atk';
+        e.atkTimer=lvl.ai==='hard'?300:lvl.ai==='aggro'?330:370;
+        e.atkCooldown=Phaser.Math.Between(lvl.ai==='hard'?800:1100,2000);
+      }else if(dist>70){
+        let ang=Math.atan2(dy,dx);
+        if(e.personality==='flanker')ang+=Math.sin(e.moveTimer*0.003)*0.9;
+        else if(e.personality!=='rush')ang+=(idx-1)*0.25;
+        const spd=e.personality==='rush'?lvl.espd*1.4:lvl.espd;
+        e.x+=Math.cos(ang)*spd*dt;e.y+=Math.sin(ang)*spd*dt;
+        e.y=Phaser.Math.Clamp(e.y,FLR_TOP+20,FLR_BOT);e.state='walk';
+      }else e.state='idle';
+    });
+  }
+
+  checkRoomTriggers(){
+    this.rooms.forEach((room,ri)=>{
+      if(ri===0||room.spawned)return;
+      if(this.enemies.filter(e=>e.room===ri-1&&e.state!=='ko').length===0&&this.hero.x>room.tx){
+        room.spawned=true;this.spawnRoom(ri);
+      }
+    });
+  }
+
+  checkRoomClear(){
+    if(this.levelDone)return;
+    if(!this.rooms.every(r=>r.spawned))return;
+    if(this.enemies.length>0&&this.enemies.every(e=>e.state==='ko')){
+      this.levelDone=true;this.time.delayedCall(1500,()=>this.doLevelComplete());
+    }
+  }
+
+  doLevelComplete(){
+    const last=this.levelIdx>=LEVELS.length-1;
+    this.add.rectangle(GW/2,GH/2,GW,GH,0x000000,0.72).setScrollFactor(0).setDepth(1000);
+    this.add.text(GW/2,GH/2-36,last?'VICTOIRE !':'NIVEAU SUIVANT !',{fontFamily:'monospace',fontSize:last?54:38,color:last?'#FFD700':'#00FF88',stroke:'#000',strokeThickness:7}).setOrigin(0.5).setScrollFactor(0).setDepth(1001);
+    if(last){
+      this.add.text(GW/2,GH/2+28,'Le secteur vous appartient.',{fontFamily:'monospace',fontSize:18,color:'#FFF'}).setOrigin(0.5).setScrollFactor(0).setDepth(1001);
+      this.add.text(GW/2,GH/2+60,'[ ESPACE ou TOUCHE pour recommencer ]',{fontFamily:'monospace',fontSize:12,color:'#888'}).setOrigin(0.5).setScrollFactor(0).setDepth(1001);
+      const r=()=>this.scene.start('Menu');this.input.keyboard.once('keydown-SPACE',r);this.input.once('pointerdown',r);
+    }else{
+      this.time.delayedCall(2200,()=>this.scene.start('Game',{level:this.levelIdx+1,heroHp:this.hero.hp}));
+    }
+  }
+
+  doGameOver(){
+    this.gameOver=true;
+    this.add.rectangle(GW/2,GH/2,GW,GH,0x000000,0.74).setScrollFactor(0).setDepth(1000);
+    this.add.text(GW/2,GH/2-40,'GAME OVER',{fontFamily:'monospace',fontSize:58,color:'#FF2200',stroke:'#000',strokeThickness:8}).setOrigin(0.5).setScrollFactor(0).setDepth(1001);
+    this.add.text(GW/2,GH/2+30,'[ ESPACE ou TOUCHE pour recommencer ]',{fontFamily:'monospace',fontSize:13,color:'#CCC'}).setOrigin(0.5).setScrollFactor(0).setDepth(1001);
+    const r=()=>this.scene.start('Game',{level:0,heroHp:100});
+    this.input.keyboard.once('keydown-SPACE',r);this.input.once('pointerdown',r);
+  }
+
+  updateCamera(){
+    const target=Phaser.Math.Clamp(this.hero.x-GW*0.32,0,WORLD_W-GW);
+    this.camX=Phaser.Math.Linear(this.camX,target,0.1);
+  }
+
+  renderAll(){
+    const cam=this.camX,t=Date.now();
+    this.bgTile.tilePositionX   =cam*0.34;
+    this.floorTile.tilePositionX=cam*0.76;
+    const h=this.hero;
+    h.spr.setPosition(h.x-cam,h.y);h.shadow.setPosition(h.x-cam,h.y+5);
+
+    // Hero frame selection
+    let hf=0;
+    if(h.state==='walk')hf=Math.floor(t/145)%2?2:1;
+    else if(h.state==='atk')hf=h.atkTimer>310?3:h.atkTimer>150?4:5;
+    else if(h.state==='hurt')hf=6;
+    else if(h.state==='ko')hf=7;
+    h.spr.setFrame(hf);h.spr.setFlipX(h.facing===-1);
+    h.spr.setDepth(Math.round(h.y));h.shadow.setDepth(Math.round(h.y)-1);
+
+    // ── STANDALONE BAT — drawn as Phaser Graphics, always fully visible ──
+    this.batGfx.clear();
+    this.batGfx.setDepth(Math.round(h.y)+2);
+    if(h.state!=='ko'){
+      // Phase: 0=wind-up, 1=45° swing, 2=follow-through; rest=-1
+      const phase = h.state==='atk' ? (h.atkTimer>310?0:h.atkTimer>150?1:2) : -1;
+
+      // ── Walk arm bob: bat follows the arm swinging with the walk cycle ──
+      // walk1 frame (hf=1): right arm forward → bat moves forward & up slightly
+      // walk2 frame (hf=2): right arm back    → bat moves back  & down slightly
+      let walkDX = 0, walkDY = 0;
+      if(h.state==='walk'){
+        if(hf===1){ walkDX= 4; walkDY=-1; }   // arm swings forward
+        if(hf===2){ walkDX=-4; walkDY= 2; }   // arm swings back
+      }
+
+      // Hand (pivot) in screen coords — derived from sprite pixel coordinates
+      const handOffX = [24, 26, 28, 24][phase+1];
+      const handOffY = [50, 66, 52, 52][phase+1];
+      const hx = h.x - cam + h.facing * (handOffX + walkDX);
+      const hy = h.y - handOffY + walkDY;
+
+      // Bat angle:
+      //  rest/walk → slightly tilted outward (barrel away from head, ~16°)
+      //  atk phases → sweep from -PI/2 toward horizontal in facing direction
+      const TILT = 0.28; // radians (~16°) outward tilt at rest
+      const ang = phase<0
+        ? -Math.PI/2 + h.facing*TILT
+        : -Math.PI/2 + h.facing*(phase*Math.PI/4);
+      const BAT = 54; // bat length in screen pixels
+      const cx = Math.cos(ang), cy2 = Math.sin(ang);
+      const bx = hx + cx*BAT, by = hy + cy2*BAT; // barrel tip
+      // Grip end is behind the hand (short knob below hand)
+      const gx = hx - cx*10, gy = hy - cy2*10;
+
+      // ── BAT: single smooth tapered shape via marching circles ──────────────
+      // Technique: draw overlapping circles along the bat axis with linearly
+      // increasing radius from handle (thin) to barrel (wide).
+      // This creates ONE seamless object — no separate ball or stick visible.
+      //
+      // Anatomy:  gx,gy = knob end  |  hx,hy = hand/grip  |  bx,by = barrel tip
+      //           radius: 2.5 (knob) → 2 (grip) → 8 (barrel)
+      //           colour: dark grip → maple wood → wood highlight stripe
+
+      const STEPS = 28;
+      const perpX = -cy2, perpY = cx;  // perpendicular for highlight offset
+
+      // 1. Drop shadow (offset +2,+3, slightly wider)
+      for(let i=0;i<=STEPS;i++){
+        const t=i/STEPS;
+        const x=gx+(bx-gx)*t+2, y=gy+(by-gy)*t+3;
+        const r=(2+(8-2)*t)*1.15;
+        this.batGfx.fillStyle(0x000000,0.28);
+        this.batGfx.fillCircle(x,y,r);
+      }
+
+      // 2. Main bat body — colour varies: dark grip → maple barrel
+      for(let i=0;i<=STEPS;i++){
+        const t=i/STEPS;
+        const x=gx+(bx-gx)*t, y=gy+(by-gy)*t;
+        // Radius: 2.5 at knob end, tapers to 2 at grip-barrel join (~t=0.2), then grows to 8
+        const r = t<0.18 ? 2.5-t*2 : 2+(8-2)*((t-0.18)/0.82);
+        // Colour zones
+        const col = t<0.02 ? 0x3C2010   // end knob (dark)
+                  : t<0.22 ? 0x2A1408   // grip tape (very dark)
+                  : t<0.30 ? 0x5A3218   // grip-to-barrel transition
+                  : t<0.90 ? 0x9A6E3C   // maple barrel
+                  :          0xA07848;  // barrel tip (slightly lighter)
+        this.batGfx.fillStyle(col,1);
+        this.batGfx.fillCircle(x,y,r);
+      }
+
+      // 3. Highlight stripe — offset perpendicular, narrower, bright maple
+      for(let i=0;i<=STEPS;i++){
+        const t=i/STEPS;
+        if(t<0.22) continue;  // no highlight on grip
+        const x=gx+(bx-gx)*t + perpX*1.8, y=gy+(by-gy)*t + perpY*1.8;
+        const r=(2+(8-2)*((t-0.18)/0.82))*0.38;
+        this.batGfx.fillStyle(0xF0D8A0, t<0.35?0.4:0.75);
+        this.batGfx.fillCircle(x,y,r);
+      }
+
+      // 4. Grip tape wraps (2 dark rings on the grip section)
+      [0.09, 0.16].forEach(tp=>{
+        const wx=gx+(bx-gx)*tp, wy=gy+(by-gy)*tp;
+        this.batGfx.fillStyle(0x100804,1);
+        this.batGfx.fillCircle(wx,wy,3.5);
+        this.batGfx.fillStyle(0x1E1008,1);
+        this.batGfx.fillCircle(wx+perpX*0.8,wy+perpY*0.8,1.5);
+      });
+
+      // 5. Motion trail on phase 1 — ghost of previous (vertical) position
+      if(phase===1){
+        for(let i=0;i<=12;i++){
+          const t=i/12;
+          const a0=-Math.PI/2;
+          const x0=hx+Math.cos(a0)*(BAT*t), y0=hy+Math.sin(a0)*(BAT*t);
+          const r=1+(5-1)*t;
+          this.batGfx.fillStyle(0xD4A96A,0.12*(1-t*0.5));
+          this.batGfx.fillCircle(x0,y0,r);
+        }
+      }
+
+      // 6. Impact sparks at barrel tip on phase 2
+      if(phase===2){
+        [[0,-9],[h.facing*8,-3],[h.facing*10,5],[h.facing*4,11],[-h.facing*3,-7]].forEach(([dx,dy],i)=>{
+          this.batGfx.fillStyle([0xFFEE88,0xFFFF44,0xF0D060,0xFFBB22,0xFFCC55][i],1);
+          this.batGfx.fillCircle(bx+dx,by+dy,3+i%2*1.5);
+        });
+      }
+    }
+
+    // Enemies
+    this.enemies.forEach(e=>{
+      const sx=e.x-cam;
+      e.spr.setPosition(sx,e.y);e.shadow.setPosition(sx,e.y+5);
+      e.hpBg.setPosition(sx,e.y-FHS-6);e.hpFill.setPosition(sx,e.y-FHS-6);
+      let ef=0;
+      if(e.state==='walk')ef=Math.floor(t/145)%2?2:1;
+      else if(e.state==='atk')ef=3;
+      else if(e.state==='hurt')ef=4;
+      else if(e.state==='ko')ef=5;
+      e.spr.setFrame(ef);e.spr.setFlipX(e.facing===-1);
+      e.spr.setDepth(Math.round(e.y));e.shadow.setDepth(Math.round(e.y)-1);
+      e.hpBg.setDepth(500);e.hpFill.setDepth(501);
+    });
+  }
+}
+
+/* ═══════════════ LAUNCH ═══════════════ */
+new Phaser.Game({
+  type:Phaser.AUTO,width:GW,height:GH,backgroundColor:'#000000',
+  scene:[BootScene,MenuScene,GameScene],
+  render:{pixelArt:true,antialias:false,roundPixels:true},
+  scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},
+});
+</script>
+</body>
+</html>
