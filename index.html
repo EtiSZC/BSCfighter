@@ -176,18 +176,15 @@ function drawHeadHood(g,ox){
 }
 
 /* ─── TORSO: HOODIE (BSC) ─── */
-function drawHoodie(g,ox){
+function drawHoodie(g,ox,mirror){
   px(g,0x04040C,ox,4,15,34,15);px(g,0x0E0E1A,ox,5,16,32,13);px(g,0x1C1C28,ox,6,16,30,5);px(g,0x060610,ox,5,22,32,7);
   px(g,0x14141E,ox,13,14,16,4);px(g,0x06060E,ox,15,14,12,2);
   px(g,0x06060E,ox,17,19,8,10);px(g,0x141420,ox,18,19,6,9);
-  // B
-  px(g,0xEEEEFF,ox,6,19,2,7);px(g,0xEEEEFF,ox,8,19,3,1);px(g,0xEEEEFF,ox,8,22,3,1);px(g,0xEEEEFF,ox,8,25,3,1);
-  px(g,0xEEEEFF,ox,11,20,1,2);px(g,0xEEEEFF,ox,11,23,1,2);
-  // S
-  px(g,0xEEEEFF,ox,13,19,5,1);px(g,0xEEEEFF,ox,13,22,5,1);px(g,0xEEEEFF,ox,13,25,5,1);
-  px(g,0xEEEEFF,ox,13,20,1,2);px(g,0xEEEEFF,ox,17,23,1,2);
-  // C
-  px(g,0xEEEEFF,ox,19,19,6,1);px(g,0xEEEEFF,ox,19,19,1,7);px(g,0xEEEEFF,ox,19,25,6,1);
+  // « BSC » entre les bras (x 11 à 27) ; mirror : lettres inversées avant le retournement du sprite
+  ['BSC'].forEach(txt=>[...txt].forEach((ch,i)=>GLYPHS[ch].forEach((row,r)=>[...row].forEach((v,c)=>{
+    const x=i*6+c;
+    if(v==='1')px(g,0xEEEEFF,ox,11+(mirror?16-x:x),18+r,1,1);
+  }))));
 }
 
 /* ─── TORSO: BOMBER KAKI ─── */
@@ -434,421 +431,232 @@ function drawBat(g,ox,state){
 /* ─── KO POSE ─── */
 function drawKO(g,ox,type,P=PAL_KAKI){
   const isHero=type==='hero',isHood=type==='hood';
-  // Legs
-  px(g,0x060E20,ox,6,30,30,18);px(g,0x1C3058,ox,7,31,12,16);px(g,0x2A4272,ox,8,31,8,7);
-  px(g,0x091428,ox,16,31,5,16);px(g,0x1C3058,ox,21,32,11,15);px(g,0x2A4272,ox,22,32,7,7);
-  // Boots
-  px(g,0x050510,ox,5,44,14,8);px(g,0x12122A,ox,6,45,13,7);px(g,0x1E1E38,ox,6,45,11,3);
-  px(g,0x050510,ox,24,42,12,8);px(g,0x12122A,ox,25,43,11,7);
-  // Torso
-  if(isHero){
-    px(g,0x04040C,ox,4,15,34,16);px(g,0x0E0E1A,ox,5,16,32,14);px(g,0x1C1C28,ox,6,16,30,5);px(g,0x060610,ox,5,22,32,8);
-    px(g,0xEEEEFF,ox,6,20,2,6);px(g,0xEEEEFF,ox,8,20,3,1);px(g,0xEEEEFF,ox,8,23,3,1);px(g,0xEEEEFF,ox,8,25,3,1);
+  const o=isHero?0x04040C:P.o,body=isHero?0x0E0E1A:P.b,hi=isHero?0x2A2A3C:P.h,sh=isHero?0x060610:P.s;
+  const skin=0xF2AA80,skin2=0xD08858,hand=isHood?0x242424:0xE09060;
+  // Jambes à plat, l'une légèrement repliée
+  px(g,0x060E20,ox,23,43,15,10);px(g,0x1C3058,ox,24,48,13,4);px(g,0x14243F,ox,24,44,7,4);
+  px(g,0x060E20,ox,28,39,8,6);px(g,0x2A4272,ox,29,40,6,4);px(g,0x1C3058,ox,24,44,13,3);px(g,0x2A4272,ox,25,44,10,1);
+  // Bottes, semelles vers la droite
+  px(g,0x050510,ox,36,42,6,11);px(g,0x1E1E38,ox,37,43,4,4);px(g,0x12122A,ox,37,48,4,4);px(g,0x2A2A44,ox,40,43,1,9);
+  // Buste sur le dos
+  px(g,o,ox,10,40,15,13);px(g,body,ox,11,41,13,11);px(g,hi,ox,11,41,13,3);px(g,sh,ox,11,49,13,3);
+  if(!isHero){px(g,P.z2,ox,17,41,1,8);}else{px(g,0xEEEEFF,ox,15,44,5,1);}
+  // Tête renversée, de profil, visage vers le ciel
+  if(isHood){
+    px(g,0x020202,ox,0,41,11,12);px(g,0x0C0C0C,ox,1,42,9,10);px(g,0x222222,ox,2,42,7,2);
+    px(g,0xE8EED8,ox,3,44,2,1);px(g,0xE8EED8,ox,7,44,2,1);
   }else{
-    px(g,P.o,ox,4,15,34,16);px(g,P.b,ox,5,16,32,14);px(g,P.h,ox,6,16,30,5);px(g,P.s,ox,5,22,32,8);
+    px(g,0x1A0A06,ox,0,41,11,12);px(g,skin2,ox,1,42,9,10);px(g,skin,ox,2,42,7,6);
+    // yeux en croix et bouche ouverte
+    [[3,44],[7,44]].forEach(([x,y])=>{[[0,0],[2,0],[1,1],[0,2],[2,2]].forEach(([dx,dy])=>px(g,0x1A0A06,ox,x-1+dx,y-1+dy,1,1));});
+    px(g,0x6C1818,ox,4,48,3,2);
   }
-  // Head on side
-  if(isHero||type==='skin'){
-    px(g,0x1A0A06,ox,22,5,22,13);px(g,0xD08858,ox,23,6,20,11);px(g,0xF2AA80,ox,24,6,18,5);
-    px(g,0x402810,ox,23,9,5,1);px(g,0x111133,ox,25,10,3,2);px(g,0x6C1818,ox,23,13,10,2);
-  }else{
-    px(g,0x020202,ox,22,5,22,13);px(g,0x0C0C0C,ox,23,6,20,11);px(g,0x181818,ox,24,6,18,5);
-    px(g,0x0E1C08,ox,26,9,5,2);
-  }
-  // Arm flopped
-  const ac=isHero?0x0E0E1A:P.b;
-  px(g,isHero?0x04040C:P.o,ox,22,22,7,14);px(g,ac,ox,23,23,6,13);
-  const hn=isHero?0xE09060:(type==='skin'?0xE09060:0x242424);
-  px(g,hn,ox,23,34,4,5);
-  if(!isHero)px(g,0xCCAA00,ox,23,34,4,4);
-  // Bat on ground (hero only)
-  if(isHero){px(g,0x3C1E04,ox,0,38,32,5);px(g,0x7C5212,ox,0,39,30,4);px(g,0xB8844A,ox,0,39,24,1);}
+  // Bras étalé devant le corps
+  px(g,o,ox,13,46,12,6);px(g,body,ox,14,47,10,4);px(g,hi,ox,14,47,10,1);px(g,hand,ox,24,48,4,4);
+  if(!isHero)px(g,0xCCAA00,ox,24,48,2,4);
+  // Batte tombée à côté (héros seulement)
+  if(isHero){px(g,0x3C1E04,ox,2,35,22,4);px(g,0x7C5212,ox,3,36,20,2);px(g,0xB8844A,ox,3,36,14,1);}
 }
 
 /* ─── BACKGROUNDS ─── */
-function buildBgTex(scene,idx){
-  const BW=400,BH=280,bg=scene.make.graphics({add:false});
-  // ── RUELLE ──────────────────────────────────────────────
-  if(idx===0){
-    // Sky / ambient
-    bg.fillStyle(0x05060E);bg.fillRect(0,0,BW,BH);
+// Assombrit une couleur canal par canal, sans passer sous zéro
+function darken(c,n){
+  const ch=s=>Math.max(0,((c>>s)&255)-n)<<s;
+  return ch(16)|ch(8)|ch(0);
+}
+// Petite police bitmap 5×7 pour les lettrages (graffiti)
+const GLYPHS={
+  B:['11110','10001','10001','11110','10001','10001','11110'],
+  S:['01111','10000','10000','01110','00001','00001','11110'],
+  C:['01111','10000','10000','10000','10000','10000','01111'],
+  7:['11111','00001','00010','00100','01000','01000','01000'],
+  5:['11111','10000','11110','00001','00001','10001','01110'],
+};
+function glyphs(g,txt,x,y,s,col){
+  g.fillStyle(col);
+  [...txt].forEach((ch,i)=>GLYPHS[ch].forEach((row,r)=>[...row].forEach((v,c)=>{
+    if(v==='1')g.fillRect(x+(i*6+c)*s,y+r*s,s,s);
+  })));
+}
+// Décors larges (800 px) : chaque élément unique n'apparaît qu'une fois à l'écran.
+// Rien d'important au-dessus de y=60, zone couverte par les barres de vie.
+function painter(scene,seed0){
+  const g=scene.make.graphics({add:false});
+  let seed=seed0;
+  return{
+    g,
+    R:(c,x,y,w,h,a=1)=>{g.fillStyle(c,a);g.fillRect(x,y,w,h);},
+    C:(c,x,y,r,a=1)=>{g.fillStyle(c,a);g.fillCircle(x,y,r);},
+    rnd:n=>{seed=(seed*16807)%2147483647;return seed%n;},
+    done:(key,w,h)=>{g.generateTexture(key,w,h);g.destroy();},
+  };
+}
 
-    // ── BRICK WALL (main) ──
-    const brickW=32,brickH=14,mortarV=2,mortarH=2;
-    for(let row=0;row<Math.ceil(BH/brickH);row++){
-      const offset=(row%2)*16;
-      for(let col=-1;col<Math.ceil(BW/brickW)+1;col++){
-        const bx=col*brickW+offset,by=row*(brickH+mortarV);
-        // Brick base colour with slight variation
-        const shade=(row*7+col*3)%5;
-        const bc=[0x1A1018,0x1C1020,0x18101A,0x1E1222,0x161018][shade];
-        bg.fillStyle(bc);bg.fillRect(bx,by,brickW-mortarH,brickH);
-        // Mortar (gap colour)
-        bg.fillStyle(0x0A090E);bg.fillRect(bx+brickW-mortarH,by,mortarH,brickH);
-        bg.fillStyle(0x0A090E);bg.fillRect(bx,by+brickH,brickW,mortarV);
-        // Subtle edge highlight on top-left of each brick
-        bg.fillStyle(0x26182E);bg.fillRect(bx,by,brickW-mortarH,1);
-        bg.fillStyle(0x26182E);bg.fillRect(bx,by,1,brickH);
-      }
-    }
-
-    // ── DOOR #1 (left) ── heavy industrial metal door
-    const d1x=38,d1y=100,d1w=52,d1h=BH-100;
-    bg.fillStyle(0x101018);bg.fillRect(d1x-3,d1y-3,d1w+6,d1h+3);  // shadow
-    bg.fillStyle(0x2A2836);bg.fillRect(d1x,d1y,d1w,d1h);           // door face
-    bg.fillStyle(0x1C1C28);bg.fillRect(d1x+2,d1y+2,d1w-4,d1h-2);  // recessed panel
-    bg.fillStyle(0x38364A);bg.fillRect(d1x,d1y,d1w,4);             // top frame
-    bg.fillStyle(0x38364A);bg.fillRect(d1x,d1y,4,d1h);             // left frame
-    bg.fillStyle(0x38364A);bg.fillRect(d1x+d1w-4,d1y,4,d1h);       // right frame
-    // Door panels (recessed)
-    bg.fillStyle(0x161622);bg.fillRect(d1x+8,d1y+14,d1w-16,40);
-    bg.fillStyle(0x28263A);bg.fillRect(d1x+8,d1y+14,d1w-16,2);
-    bg.fillStyle(0x161622);bg.fillRect(d1x+8,d1y+64,d1w-16,55);
-    bg.fillStyle(0x28263A);bg.fillRect(d1x+8,d1y+64,d1w-16,2);
-    // Door handle
-    bg.fillStyle(0x706870);bg.fillRect(d1x+d1w-14,d1y+d1h/2-8,6,16);
-    bg.fillStyle(0x9898A0);bg.fillRect(d1x+d1w-13,d1y+d1h/2-6,4,12);
-    // Peeling paint strip
-    bg.fillStyle(0x0E0E18);bg.fillRect(d1x+18,d1y+30,3,22);
-
-    // ── DOOR #2 (right) ── roll-up shutter
-    const d2x=310,d2y=80,d2w=70,d2h=BH-80;
-    bg.fillStyle(0x0C0C14);bg.fillRect(d2x-3,d2y-3,d2w+6,d2h+3);  // shadow
-    bg.fillStyle(0x1E2030);bg.fillRect(d2x,d2y,d2w,d2h);
-    // Horizontal shutter slats
-    for(let sy=d2y;sy<d2y+d2h;sy+=9){
-      bg.fillStyle(0x282A3A);bg.fillRect(d2x,sy,d2w,8);
-      bg.fillStyle(0x1A1C2A);bg.fillRect(d2x,sy+7,d2w,2);
-      bg.fillStyle(0x2E3040);bg.fillRect(d2x,sy,d2w,1);
-    }
-    // Side rails
-    bg.fillStyle(0x383A4A);bg.fillRect(d2x,d2y,5,d2h);
-    bg.fillStyle(0x383A4A);bg.fillRect(d2x+d2w-5,d2y,5,d2h);
-    bg.fillStyle(0x484A5A);bg.fillRect(d2x,d2y,5,2);
-    bg.fillStyle(0x484A5A);bg.fillRect(d2x+d2w-5,d2y,5,2);
-    // Handle bar
-    bg.fillStyle(0x484A5A);bg.fillRect(d2x+10,d2y+d2h-20,d2w-20,8);
-    bg.fillStyle(0x5A5C6E);bg.fillRect(d2x+10,d2y+d2h-20,d2w-20,2);
-
-    // ── WINDOW (above door 1) ──
-    const wx=40,wy=50,ww=48,wh=42;
-    bg.fillStyle(0x101018);bg.fillRect(wx-2,wy-2,ww+4,wh+4);  // frame
-    bg.fillStyle(0x0E1A24);bg.fillRect(wx,wy,ww,wh);           // glass (dark)
-    bg.fillStyle(0x182A36);bg.fillRect(wx,wy,ww,wh/2);         // upper glass lighter
-    bg.fillStyle(0x0A1018);bg.fillRect(wx+ww/2-2,wy,4,wh);     // vertical bar
-    bg.fillStyle(0x0A1018);bg.fillRect(wx,wy+wh/2-2,ww,4);     // horizontal bar
-    bg.fillStyle(0x2A3A46);bg.fillRect(wx-2,wy-2,ww+4,3);      // top frame accent
-    // Light leak from window
-    bg.fillStyle(0x0E1820);bg.fillRect(wx+4,wy+4,ww-8,wh-8);
-
-    // ── OVERHEAD PIPE ──
-    bg.fillStyle(0x1A1820);bg.fillRect(0,56,BW,12);     // pipe body
-    bg.fillStyle(0x26222E);bg.fillRect(0,56,BW,4);      // top highlight
-    bg.fillStyle(0x111018);bg.fillRect(0,65,BW,3);      // bottom shadow
-    // Pipe joints every ~90px
-    [90,180,270,360].forEach(px2=>{
-      bg.fillStyle(0x202028);bg.fillRect(px2-5,52,10,20);
-      bg.fillStyle(0x2C2A34);bg.fillRect(px2-4,52,8,4);
+function buildPub(scene){
+  const {g,R,C,rnd,done}=painter(scene,8);
+  R(0x24130A,0,0,800,280);
+  for(let x=0;x<800;x+=40){R(0x180C06,x,0,2,280);R(0x331D0E,x+2,0,1,280);}
+  R(0x0E0705,0,0,800,14);
+  // enseigne
+  R(0x0F2A18,136,62,128,28);g.lineStyle(2,0xC8A030);g.strokeRect(139,65,122,22);
+  for(let i=0;i<11;i++)R(0xE8C860,148+i*10,71,7,10);
+  // étagères sobres
+  const shelf=(x0,w)=>{
+    R(0x140A05,x0,94,w,76);R(0x3A5058,x0+8,98,w-16,68,0.25);
+    [120,146,170].forEach(y=>{
+      for(let x=x0+8;x<x0+w-12;x+=13){const c=[0x5A3410,0x24401C,0x401410,0x1C2C48][rnd(4)];R(c,x,y-16,8,16);R(c,x+2,y-21,4,6);R(0xB0A070,x+1,y-10,6,5,0.5);}
+      R(0x4A2C14,x0,y,w,3);
     });
+  };
+  shelf(96,208);shelf(470,150);
+  // télé (match)
+  const tv=x=>{R(0x050505,x,70,62,44);R(0x1F6A30,x+4,74,54,36);R(0xFFFFFF,x+30,74,1,36,0.7);C(0xFFFFFF,x+22,94,2);R(0xE03020,x+14,88,3,6);R(0x2040D0,x+40,96,3,6);};
+  tv(20);tv(668);
+  // cible de fléchettes
+  [[24,0x101010],[20,0xD8C8A0],[15,0x8A1810],[11,0xD8C8A0],[6,0x186030],[2,0xD02010]].forEach(([r,c])=>C(c,372,112,r));
+  // photos encadrées
+  [[412,76],[438,100],[640,126]].forEach(([x,y])=>{R(0x8A6A28,x,y,22,18);R(0x2A2420,x+2,y+2,18,14);C(0x8A7A68,x+11,y+8,3);R(0x6A5A50,x+6,y+11,10,5);});
+  // lampes
+  [60,200,340,520,720].forEach(x=>{R(0x050505,x-1,14,2,42);g.fillStyle(0x1E4A2A);g.fillTriangle(x-12,66,x,52,x+12,66);for(let i=1;i<6;i++)C(0xFFC860,x,70,i*8,0.03);C(0xFFF0B0,x,68,4);});
+  // barman (un seul)
+  R(0xE0E0D8,182,128,34,46);R(0x181818,182,140,9,34);R(0x181818,207,140,9,34);C(0xD89870,199,117,12);R(0x3A2010,189,104,20,7);R(0x1A0C04,193,116,3,2);R(0x1A0C04,203,116,3,2);R(0x5A3218,192,123,15,3);
+  // comptoir, pompes, pintes
+  R(0x5C3818,0,172,800,4);R(0x3A2010,0,176,800,10);R(0x1E1008,0,186,800,94);
+  for(let x=8;x<800;x+=56){R(0x2C180C,x,198,42,70);R(0x120804,x,198,42,2);R(0x45280F,x,266,42,2);}
+  [120,134,262,540].forEach(x=>{R(0xB0A890,x,154,5,18);C(0xCC2200,x+2,152,5);});
+  [48,62,314,372,448,590,604,756].forEach(x=>{R(0xC89828,x,156,10,16,0.9);R(0xF4F0E0,x,153,10,4);});
+  // tabourets
+  [30,100,290,360,470,560,660,750].forEach(x=>{R(0x6A1810,x-13,224,26,8);R(0x0A0604,x-8,232,3,48);R(0x0A0604,x+5,232,3,48);R(0x0A0604,x-8,258,16,3);});
+  done('bg1',800,280);
 
-    // ── VERTICAL DRAINPIPE (right side) ──
-    bg.fillStyle(0x1C1A24);bg.fillRect(292,0,14,BH);
-    bg.fillStyle(0x28262E);bg.fillRect(292,0,5,BH);
-    bg.fillStyle(0x141218);bg.fillRect(304,0,2,BH);
-    // Pipe clamps
-    [40,110,180,240].forEach(py=>{
-      bg.fillStyle(0x242230);bg.fillRect(288,py,20,8);
-      bg.fillStyle(0x2E2C38);bg.fillRect(289,py,18,3);
-    });
-
-    // ── GRAFFITI TAG ──
-    bg.fillStyle(0xFF3300);bg.fillRect(130,90,90,38);
-    bg.fillStyle(0x05060E);bg.fillRect(138,97,74,24);
-    // BSC letters in graffiti
-    bg.fillStyle(0xFF5500);bg.fillRect(142,99,8,18);
-    bg.fillStyle(0xFF5500);bg.fillRect(142,99,14,4);
-    bg.fillStyle(0xFF5500);bg.fillRect(142,107,12,3);
-    bg.fillStyle(0xFF5500);bg.fillRect(142,114,14,3);
-    bg.fillStyle(0xFF5500);bg.fillRect(156,99,6,18);  // S shape (simplified)
-    bg.fillStyle(0xFF5500);bg.fillRect(163,99,12,4);
-    bg.fillStyle(0xFF5500);bg.fillRect(163,99,4,18);
-    bg.fillStyle(0xFF5500);bg.fillRect(163,114,12,3);
-    // Stencil "75" below
-    bg.fillStyle(0xFFAA00);bg.fillRect(158,110,6,8);bg.fillStyle(0xFFAA00);bg.fillRect(164,110,6,8);
-
-    // ── RUBBISH DETAILS ── (lower strip, above floor)
-    bg.fillStyle(0x080810);bg.fillRect(0,BH-48,BW,48);   // dark base
-    // Bin silhouette
-    bg.fillStyle(0x1A1820);bg.fillRect(220,BH-52,34,52);
-    bg.fillStyle(0x222030);bg.fillRect(224,BH-48,26,44);
-    bg.fillStyle(0x1A1820);bg.fillRect(218,BH-56,38,8);  // lid
-    bg.fillStyle(0x222030);bg.fillRect(220,BH-55,34,4);
-    // Cracks / staining on wall near ground
-    bg.fillStyle(0x0A0818);bg.fillRect(70,BH-30,3,30);bg.fillRect(74,BH-18,2,18);bg.fillRect(77,BH-12,2,12);
-
-  }else if(idx===1){
-    // ── LE PUB ─────────────────────────────────────────────
-
-    // Back wall — dark warm wood panelling
-    bg.fillStyle(0x1A0D06);bg.fillRect(0,0,BW,BH);
-    for(let i=0;i<BH;i+=22){
-      bg.fillStyle(0x221006);bg.fillRect(0,i,BW,21);
-      bg.fillStyle(0x100804);bg.fillRect(0,i+21,BW,1);
-    }
-    // Vertical panel dividers
-    for(let x=0;x<BW;x+=50){
-      bg.fillStyle(0x0E0804);bg.fillRect(x,0,2,BH);
-      bg.fillStyle(0x2A1808);bg.fillRect(x+1,0,1,BH);
-    }
-
-    // ── CEILING ──
-    bg.fillStyle(0x0C0806);bg.fillRect(0,0,BW,12);
-    bg.fillStyle(0x180E08);bg.fillRect(0,0,BW,4);
-
-    // ── WARM CEILING LIGHTS (pendant bulbs) ──
-    [60,150,240,330].forEach(lx=>{
-      // Cord
-      bg.fillStyle(0x141010);bg.fillRect(lx+4,4,2,14);
-      // Shade
-      bg.fillStyle(0x3A2808);bg.fillRect(lx,16,10,7);
-      bg.fillStyle(0x4A3410);bg.fillRect(lx+1,16,8,3);
-      // Bulb glow
-      bg.fillStyle(0xFFCC44);bg.fillRect(lx+3,20,4,4);
-      bg.fillStyle(0xFFEE88);bg.fillRect(lx+4,20,2,2);
-      // Warm cone on wall below
-      bg.fillStyle(0x2A1A08);bg.fillRect(lx-10,22,30,18);
-      bg.fillStyle(0x221408);bg.fillRect(lx-6,24,22,12);
-    });
-
-    // ── BACK SHELF UNIT (floor-to-top behind bar) ──
-    const SH = 58; // shelf top Y
-    // Shelf backing (dark wood)
-    bg.fillStyle(0x120A04);bg.fillRect(0,SH,BW,BH-SH);
-    // Shelf frame
-    bg.fillStyle(0x2C1A0A);bg.fillRect(0,SH,BW,5);
-    bg.fillStyle(0x3A2410);bg.fillRect(0,SH,BW,2);
-    // Three shelf rows
-    const shelves = [SH+5, SH+48, SH+91];
-    shelves.forEach(sy=>{
-      bg.fillStyle(0x1E1008);bg.fillRect(0,sy,BW,38);
-      // Shelf plank bottom
-      bg.fillStyle(0x2C1A0A);bg.fillRect(0,sy+36,BW,6);
-      bg.fillStyle(0x3A2410);bg.fillRect(0,sy+36,BW,2);
-      bg.fillStyle(0x120A04);bg.fillRect(0,sy+40,BW,2);
-    });
-
-    // ── BOTTLES on shelves ──
-    // Helper: drawBottle(x, y, w, h, bodyCol, labelCol, capCol)
-    const bottle = (bx,by,bw,bh,body,label,cap,glass)=>{
-      if(glass){
-        // Beer glass / pint
-        bg.fillStyle(body);bg.fillRect(bx,by+6,bw,bh-6);       // glass body
-        bg.fillStyle(0xCCEEFF);bg.fillRect(bx+1,by+6,2,bh-8);  // glass highlight
-        bg.fillStyle(0xF0F8FF);bg.fillRect(bx+1,by+6,bw-2,3);  // foam top
-        bg.fillStyle(0xFFFFFF);bg.fillRect(bx+2,by+6,bw-4,2);  // foam dense
-        bg.fillStyle(0x1A0C04);bg.fillRect(bx,by+bh-2,bw,2);   // base shadow
-        return;
-      }
-      // Neck
-      const nw=Math.max(2,Math.floor(bw*0.38));
-      const nx=bx+Math.floor((bw-nw)/2);
-      bg.fillStyle(body);bg.fillRect(nx,by,nw,Math.floor(bh*0.3));
-      // Shoulder
-      bg.fillStyle(body);bg.fillRect(bx,by+Math.floor(bh*0.28),bw,2);
-      // Body
-      bg.fillStyle(body);bg.fillRect(bx,by+Math.floor(bh*0.28),bw,Math.floor(bh*0.72));
-      // Highlight stripe
-      // highlight handled below
-      const hc = Math.min(body+0x181818, 0xFFFFFF);
-      bg.fillStyle(hc);bg.fillRect(bx+1,by+Math.floor(bh*0.3),1,Math.floor(bh*0.55));
-      // Label
-      if(label){
-        bg.fillStyle(label);
-        bg.fillRect(bx+1,by+Math.floor(bh*0.38),bw-2,Math.floor(bh*0.28));
-        bg.fillStyle(0xFFFFFF);
-        bg.fillRect(bx+2,by+Math.floor(bh*0.40),bw-4,2);
-      }
-      // Cap
-      bg.fillStyle(cap);bg.fillRect(nx-1,by,nw+2,4);
-      bg.fillStyle(0x181818);bg.fillRect(bx,by+Math.floor(bh*0.28),bw,1);
-    };
-
-    // ROW 1 (top shelf) — whisky, gin, rum etc
-    const r1y = shelves[0]+4;
-    const row1 = [
-      {x:4,  w:10,h:30,body:0x8C4A08,label:0xC8A020,cap:0x2A2A2A},
-      {x:16, w:10,h:32,body:0x2A4A1A,label:0xFFFFFF,cap:0x606060},
-      {x:28, w:9, h:28,body:0x4A1A08,label:0xDD4400,cap:0x181818},
-      {x:38, w:10,h:30,body:0x1A2A4A,label:0xCCDDFF,cap:0x404040},
-      {x:50, w:10,h:32,body:0x6A3808,label:0xFFCC00,cap:0x303030},
-      {x:62, w:9, h:28,body:0x2A1A5A,label:0xFFAACC,cap:0x282828},
-      {x:72, w:10,h:30,body:0x3A6A18,label:0xFFEE44,cap:0x222222},
-      {x:83, w:10,h:34,body:0x7A3008,label:0xEEBB00,cap:0x181818},
-      {x:95, w:10,h:28,body:0x1A3A5A,label:0xAAFFEE,cap:0x303030},
-      {x:108,w:9, h:32,body:0x5A2808,label:0xFF6622,cap:0x282828},
-      {x:120,w:10,h:30,body:0x284A1A,label:0xFFFFAA,cap:0x404040},
-      {x:132,w:10,h:28,body:0x4A0808,label:0xFF3300,cap:0x181818},
-      {x:144,w:9, h:32,body:0x1A1A4A,label:0xCCCCFF,cap:0x303030},
-      {x:156,w:10,h:30,body:0x6A5A08,label:0xFFDD22,cap:0x222222},
-      {x:168,w:10,h:28,body:0x2A4A3A,label:0x88FFBB,cap:0x282828},
-      {x:180,w:9, h:34,body:0x5A1808,label:0xFFAA44,cap:0x181818},
-      {x:192,w:10,h:30,body:0x183A5A,label:0x66CCFF,cap:0x383838},
-      {x:204,w:10,h:28,body:0x3A2A08,label:0xDDAA00,cap:0x282828},
-      {x:216,w:9, h:32,body:0x2A1A3A,label:0xEEAAFF,cap:0x303030},
-      {x:228,w:10,h:30,body:0x4A6A08,label:0xAAFF44,cap:0x222222},
-      {x:240,w:10,h:28,body:0x6A2808,label:0xFF8800,cap:0x181818},
-      {x:252,w:9, h:34,body:0x1A3A2A,label:0x44FFCC,cap:0x383838},
-      {x:264,w:10,h:30,body:0x3A1A5A,label:0xCC88FF,cap:0x282828},
-      {x:276,w:10,h:28,body:0x5A4A08,label:0xFFEE88,cap:0x222222},
-      {x:288,w:9, h:32,body:0x2A5A1A,label:0x88FF66,cap:0x303030},
-      {x:300,w:10,h:30,body:0x4A0A08,label:0xFF4422,cap:0x181818},
-      {x:312,w:10,h:28,body:0x1A2A4A,label:0x88CCFF,cap:0x303030},
-      {x:324,w:9, h:34,body:0x6A3A08,label:0xFFAA22,cap:0x181818},
-      {x:336,w:10,h:30,body:0x2A1A4A,label:0xBBAAFF,cap:0x282828},
-      {x:348,w:10,h:28,body:0x3A5A1A,label:0xBBFF77,cap:0x222222},
-      {x:360,w:9, h:32,body:0x5A2008,label:0xFF6633,cap:0x181818},
-      {x:372,w:10,h:30,body:0x183050,label:0x55AADD,cap:0x383838},
-      {x:384,w:10,h:28,body:0x4A3808,label:0xEECC44,cap:0x222222},
-    ];
-    row1.forEach(b=>bottle(b.x,r1y,b.w,b.h,b.body,b.label,b.cap,false));
-
-    // ROW 2 (middle shelf) — mix of bottles + some beer glasses
-    const r2y = shelves[1]+4;
-    const row2 = [
-      {x:5,  w:11,h:28,body:0x7A3A08,label:0xFFBB00,cap:0x181818},
-      {x:18, w:10,h:26,body:0x1A4A2A,label:0x44FF88,cap:0x303030},
-      {x:30, w:12,h:22,body:0xC8A830,label:0,cap:0,glass:true},  // pint
-      {x:44, w:10,h:28,body:0x3A0808,label:0xFF2200,cap:0x181818},
-      {x:56, w:10,h:26,body:0x2A1A5A,label:0xDD88FF,cap:0x282828},
-      {x:68, w:12,h:22,body:0xD4AA40,label:0,cap:0,glass:true},  // pint
-      {x:82, w:10,h:28,body:0x4A6A18,label:0xCCFF44,cap:0x222222},
-      {x:94, w:10,h:26,body:0x5A2808,label:0xFF7733,cap:0x181818},
-      {x:106,w:12,h:22,body:0xCC9A28,label:0,cap:0,glass:true},
-      {x:120,w:10,h:28,body:0x1A2A5A,label:0x88AAFF,cap:0x303030},
-      {x:132,w:10,h:26,body:0x3A5A08,label:0xAAFF55,cap:0x222222},
-      {x:144,w:12,h:22,body:0xD0A830,label:0,cap:0,glass:true},
-      {x:158,w:10,h:28,body:0x6A2A08,label:0xFF9922,cap:0x181818},
-      {x:170,w:10,h:26,body:0x1A3A4A,label:0x55DDFF,cap:0x383838},
-      {x:182,w:12,h:22,body:0xC8A428,label:0,cap:0,glass:true},
-      {x:196,w:10,h:28,body:0x3A1A4A,label:0xCC99FF,cap:0x282828},
-      {x:208,w:10,h:26,body:0x5A4408,label:0xFFDD66,cap:0x222222},
-      {x:220,w:12,h:22,body:0xD4AC34,label:0,cap:0,glass:true},
-      {x:234,w:10,h:28,body:0x2A5A18,label:0x77FF99,cap:0x303030},
-      {x:246,w:10,h:26,body:0x4A0808,label:0xFF3311,cap:0x181818},
-      {x:258,w:12,h:22,body:0xCCA830,label:0,cap:0,glass:true},
-      {x:272,w:10,h:28,body:0x183858,label:0x44BBFF,cap:0x383838},
-      {x:284,w:10,h:26,body:0x6A3A08,label:0xFFAA33,cap:0x181818},
-      {x:296,w:12,h:22,body:0xD0A42C,label:0,cap:0,glass:true},
-      {x:310,w:10,h:28,body:0x2A1A4A,label:0xAA88FF,cap:0x282828},
-      {x:322,w:10,h:26,body:0x3A5A18,label:0xBBFF66,cap:0x222222},
-      {x:334,w:12,h:22,body:0xC8A030,label:0,cap:0,glass:true},
-      {x:348,w:10,h:28,body:0x5A2008,label:0xFF5522,cap:0x181818},
-      {x:360,w:10,h:26,body:0x1A2A4A,label:0x77CCFF,cap:0x303030},
-      {x:372,w:12,h:22,body:0xCCA828,label:0,cap:0,glass:true},
-      {x:386,w:10,h:28,body:0x4A3808,label:0xEECC55,cap:0x222222},
-    ];
-    row2.forEach(b=>bottle(b.x,r2y,b.w,b.h,b.body,b.label,b.cap,b.glass||false));
-
-    // ROW 3 (lower shelf) — bottles on bar counter top
-    const r3y = shelves[2]+4;
-    const row3 = [
-      {x:8,  w:12,h:24,body:0x7A3008,label:0xFFAA00,cap:0x181818},
-      {x:22, w:11,h:22,body:0x1A4A1A,label:0x55FF88,cap:0x222222},
-      {x:35, w:12,h:24,body:0x2A1A5A,label:0xCC88FF,cap:0x282828},
-      {x:49, w:11,h:22,body:0x4A0808,label:0xFF2200,cap:0x181818},
-      {x:62, w:12,h:24,body:0x183858,label:0x44BBFF,cap:0x383838},
-      {x:76, w:11,h:22,body:0x5A4008,label:0xFFCC22,cap:0x181818},
-      {x:89, w:12,h:24,body:0x3A5A08,label:0xAAFF44,cap:0x222222},
-      {x:103,w:11,h:22,body:0x5A1A08,label:0xFF6633,cap:0x181818},
-      {x:116,w:12,h:24,body:0x1A2A5A,label:0x88AAFF,cap:0x303030},
-      {x:130,w:11,h:22,body:0x6A3808,label:0xFFBB33,cap:0x181818},
-      {x:143,w:12,h:24,body:0x2A4A2A,label:0x88FF99,cap:0x303030},
-      {x:157,w:11,h:22,body:0x3A1A4A,label:0xDD99FF,cap:0x282828},
-      {x:170,w:12,h:24,body:0x5A2808,label:0xFF8833,cap:0x181818},
-      {x:184,w:11,h:22,body:0x183050,label:0x55CCEE,cap:0x383838},
-      {x:197,w:12,h:24,body:0x4A3A08,label:0xEEDD44,cap:0x222222},
-      {x:211,w:11,h:22,body:0x2A1A3A,label:0xBBAAFF,cap:0x282828},
-      {x:224,w:12,h:24,body:0x3A5A18,label:0xBBFF66,cap:0x222222},
-      {x:238,w:11,h:22,body:0x6A2808,label:0xFF9922,cap:0x181818},
-      {x:251,w:12,h:24,body:0x1A3A4A,label:0x55DDCC,cap:0x383838},
-      {x:265,w:11,h:22,body:0x4A0A08,label:0xFF4422,cap:0x181818},
-      {x:278,w:12,h:24,body:0x5A4808,label:0xFFEE66,cap:0x222222},
-      {x:292,w:11,h:22,body:0x1A4A2A,label:0x44FF99,cap:0x303030},
-      {x:305,w:12,h:24,body:0x3A1A5A,label:0xCC88FF,cap:0x282828},
-      {x:319,w:11,h:22,body:0x6A3208,label:0xFFAA44,cap:0x181818},
-      {x:332,w:12,h:24,body:0x183A5A,label:0x44AAFF,cap:0x383838},
-      {x:346,w:11,h:22,body:0x4A5808,label:0xDDFF44,cap:0x222222},
-      {x:359,w:12,h:24,body:0x5A1808,label:0xFF5544,cap:0x181818},
-      {x:373,w:11,h:22,body:0x2A3A4A,label:0x88CCEE,cap:0x303030},
-      {x:386,w:12,h:24,body:0x4A3208,label:0xEEBB55,cap:0x181818},
-    ];
-    row3.forEach(b=>bottle(b.x,r3y,b.w,b.h,b.body,b.label,b.cap,false));
-
-    // ── BAR COUNTER (foreground) ──
-    const CTR = 172; // counter top Y
-    // Counter top surface
-    bg.fillStyle(0x1A0C06);bg.fillRect(0,CTR,BW,BH-CTR);
-    bg.fillStyle(0x3A2010);bg.fillRect(0,CTR,BW,10);       // top edge bright wood
-    bg.fillStyle(0x4A2C14);bg.fillRect(0,CTR,BW,4);
-    bg.fillStyle(0x5C3818);bg.fillRect(0,CTR,BW,2);         // very top highlight
-    bg.fillStyle(0x2A1808);bg.fillRect(0,CTR+10,BW,4);      // sub-edge shadow
-    // Counter front panel
-    bg.fillStyle(0x120804);bg.fillRect(0,CTR+14,BW,BH-CTR-14);
-    bg.fillStyle(0x1C0E06);bg.fillRect(0,CTR+14,BW,BH-CTR-14);
-    // Vertical panel lines on counter front
-    for(let cx=0;cx<BW;cx+=40){
-      bg.fillStyle(0x0C0604);bg.fillRect(cx,CTR+14,2,BH-CTR-14);
-      bg.fillStyle(0x221208);bg.fillRect(cx+1,CTR+14,1,BH-CTR-14);
-    }
-    // Counter top — glasses + bottles ON the bar
-    const barBottles = [
-      {x:30, w:9, h:20,body:0x7A3008,label:0xFFAA00,cap:0x181818},
-      {x:41, w:9, h:20,body:0x2A1A5A,label:0xCC88FF,cap:0x282828},
-      {x:100,w:10,h:18,body:0x1A4A1A,label:0x44FF88,cap:0x222222},
-      {x:170,w:9, h:20,body:0x4A0808,label:0xFF2200,cap:0x181818},
-      {x:240,w:10,h:22,body:0xC8A428,label:0,cap:0,glass:true},
-      {x:252,w:10,h:22,body:0xCC9830,label:0,cap:0,glass:true},
-      {x:300,w:9, h:20,body:0x5A2808,label:0xFF8833,cap:0x181818},
-      {x:340,w:10,h:22,body:0xD0A430,label:0,cap:0,glass:true},
-      {x:360,w:9, h:20,body:0x183858,label:0x44AAFF,cap:0x383838},
-    ];
-    barBottles.forEach(b=>bottle(b.x,CTR-b.h+8,b.w,b.h,b.body,b.label,b.cap,b.glass||false));
-
-    // Tap handles on bar counter
-    [80,160].forEach(tx=>{
-      bg.fillStyle(0x281808);bg.fillRect(tx,CTR-18,6,18);
-      bg.fillStyle(0x3A2410);bg.fillRect(tx+1,CTR-18,4,16);
-      bg.fillStyle(0x181210);bg.fillRect(tx-2,CTR-26,10,10);  // tap head
-      bg.fillStyle(0x241818);bg.fillRect(tx-1,CTR-25,8,8);
-      bg.fillStyle(0xCC2200);bg.fillRect(tx,CTR-24,6,5);      // coloured badge
-      bg.fillStyle(0xFF4400);bg.fillRect(tx+1,CTR-24,4,2);
-    });
-
-    // Ambient glow from lights on back wall
-    bg.fillStyle(0x1A1006);bg.fillRect(40,24,30,BH/2|0);
-    bg.fillStyle(0x1A1006);bg.fillRect(130,24,30,BH/2|0);
-    bg.fillStyle(0x1A1006);bg.fillRect(220,24,30,BH/2|0);
-    bg.fillStyle(0x1A1006);bg.fillRect(310,24,30,BH/2|0);
-
-  }else{
-    bg.fillStyle(0x04090A);bg.fillRect(0,0,BW,BH);
-    bg.fillStyle(0x0E181C);bg.fillRect(0,0,BW,Math.floor(BH*.55));
-    for(let i=0;i<7;i++){bg.fillStyle(0x0A1418);bg.fillRect(0,i*23,BW,21);}
-    bg.fillStyle(0x182018);bg.fillRect(0,0,60,Math.floor(BH*.55));bg.fillStyle(0x182018);bg.fillRect(340,0,60,Math.floor(BH*.55));
-    for(let x=0;x<BW;x+=20){bg.fillStyle(0x243028);bg.fillRect(x,Math.floor(BH*.52),4,BH);}
-    bg.fillStyle(0x243028);bg.fillRect(0,Math.floor(BH*.52),BW,5);
-    bg.fillStyle(0x081A08);bg.fillRect(0,0,BW,Math.floor(BH*.18));bg.fillStyle(0x0C220C);bg.fillRect(0,0,BW,Math.floor(BH*.06));
+  const f=painter(scene,9);
+  f.R(0x2A170A,0,0,800,175);
+  for(let y=0,r=0,h=9;y<175;y+=h,r++,h+=2){
+    for(let x=-(r*37)%80;x<800;x+=80){f.R([0x32190B,0x3A1F0E,0x2C170A][f.rnd(3)],x,y,78,h-1);f.R(0x140A04,x+78,y,2,h);}
+    f.R(0x140A04,0,y+h-1,800,1);
   }
-  bg.generateTexture('bg'+idx,BW,BH);bg.destroy();
-  const fl=scene.make.graphics({add:false}),fc=[0x10121C,0x1A1006,0x10181A][idx];
-  fl.fillStyle(fc);fl.fillRect(0,0,400,175);
-  fl.fillStyle(fc-0x040404);fl.fillRect(0,0,400,8);
-  fl.fillStyle(fc-0x080808);fl.fillRect(0,0,400,2);
-  fl.generateTexture('floor'+idx,400,175);fl.destroy();
+  f.g.fillStyle(0xFFC860,0.1);[60,200,340,520,720].forEach(x=>f.g.fillEllipse(x,42,110,36));
+  f.done('floor1',800,175);
+}
+
+function buildStade(scene){
+  const {g,R,C,rnd,done}=painter(scene,9);
+  R(0x0A1030,0,0,800,110);R(0x141C48,0,70,800,40);
+  for(let i=0;i<60;i++)R(0x9098C0,rnd(800),rnd(64),1,1);
+  // projecteurs
+  [60,430,740].forEach(x=>{
+    for(let i=0;i<6;i++){g.fillStyle(0xE8F0FF,0.02);g.fillTriangle(x,78,x-40-i*14,230,x+40+i*14,230);}
+    R(0x303848,x-2,88,4,24);R(0x20283A,x-22,64,44,24);
+    for(let a=0;a<4;a++)for(let b=0;b<2;b++)C(0xFFFFF0,x-15+a*10,71+b*10,3.5);
+  });
+  // tableau d'affichage
+  R(0x05080C,226,62,96,42);g.lineStyle(2,0x506078);g.strokeRect(226,62,96,42);
+  glyphs(g,'BSC',240,68,2,0xFFAA00);glyphs(g,'75',284,86,2,0xFF4030);
+  // tribunes et public
+  R(0x252A38,0,108,800,68);
+  for(let y=118,r=0;y<172;y+=15,r++){
+    R(0x3A4054,0,y+9,800,3);
+    for(let x=(r%2)*5;x<800;x+=10){
+      const shirt=[0xC82820,0xE8E8E8,0x1C3C90,0x181820,0xFF7A1A,0x2A6A38][rnd(6)],up=rnd(7)===0;
+      R(shirt,x+1,y+2,8,8);C([0xE8B088,0xC08060,0x8A5A3C][rnd(3)],x+5,y-1,3.5);
+      if(up){R(shirt,x,y-6,2,9);R(shirt,x+8,y-6,2,9);}
+    }
+  }
+  R(0x0A0C18,0,108,800,68,0.52);   // public assombri : les personnages ressortent
+  // banderole (une seule)
+  R(0xE8E4D8,150,124,164,30);R(0xC82820,150,124,164,4);R(0xC82820,150,150,164,4);
+  glyphs(g,'BSC',206,129,3,0x101018);
+  // fumigènes
+  [[18,0xFF3020],[500,0xFF7A1A],[700,0xFF3020]].forEach(([x,c])=>{for(let i=0;i<16;i++)C(c,x+rnd(46),166-i*4-rnd(8),7+rnd(9),0.09);C(0xFFF0C0,x+20,170,3);});
+  // muret, panneaux, grillage
+  R(0x1A1E2A,0,176,800,54);
+  [0x1C3C90,0xC82820,0x146038,0xB88810,0x1C3C90,0x146038,0xC82820,0xB88810].forEach((c,i)=>{R(c,i*100+3,186,94,24);for(let k=0;k<6;k++)R(0xF0F0F0,i*100+20+k*11,194,7,8,0.8);});
+  for(let x=0;x<800;x+=25)R(0x808898,x,150,2,80,0.7);
+  R(0x808898,0,150,800,2);
+  for(let x=0;x<800;x+=8)R(0x808898,x,152,1,30,0.2);
+  R(0x303644,0,230,800,50);R(0x4A5264,0,230,800,3);
+  done('bg2',800,280);
+
+  const f=painter(scene,11);
+  for(let x=0,i=0;x<800;x+=50,i++)f.R(i%2?0x1C4A22:0x17401D,x,0,50,175);
+  for(let i=0;i<1000;i++)f.R(f.rnd(2)?0x2C6A30:0x103016,f.rnd(800),f.rnd(175),1,3);
+  f.R(0xD8E0D0,0,12,800,3,0.7);f.R(0xD8E0D0,398,12,3,163,0.45);
+  f.g.lineStyle(3,0xD8E0D0,0.45);f.g.strokeEllipse(400,68,130,56);
+  f.done('floor2',800,175);
+}
+
+function buildRuelle(scene){
+  const {g,R,C,rnd,done}=painter(scene,7);
+  R(0x070914,0,0,800,280);
+  for(let i=0;i<80;i++)R(0x8890B0,rnd(800),rnd(44),1,1);
+  C(0xD8DCC8,262,24,11);C(0x070914,267,21,10);
+  for(let y=48,r=0;y<232;y+=12,r++)for(let x=-(r%2)*14;x<800;x+=28){R([0x2A1620,0x33192A,0x251420,0x2E1A24][rnd(4)],x,y,26,10);R(0x45283A,x,y,26,1);}
+  R(0x15131C,0,44,800,6);R(0x35303F,0,44,800,2);
+  // porte et néon
+  const door=x=>{R(0x0C0C12,x,126,52,106);R(0x34303F,x+4,130,44,102);R(0x24212E,x+9,138,34,38);R(0x24212E,x+9,184,34,40);R(0xB0A890,x+38,180,4,10);};
+  door(22);door(520);
+  for(let i=5;i>0;i--)R(0xFF2E88,22-i*3,90-i*3,52+i*6,22+i*6,0.04);
+  R(0x12060E,22,90,52,22);g.lineStyle(2,0xFF5AA8);g.strokeRect(25,93,46,16);[30,41,52,63].forEach(x=>R(0xFFC0E0,x,97,5,8));
+
+  /* ── GRAFFITI : lettres bulles penchées, tracées à la « bombe » ── */
+  const OX=134,OY=128;
+  const LETTERS=[
+    // B
+    [[[6,4],[4,60]],[[6,4],[26,2],[35,10],[33,22],[22,29],[7,31]],[[7,31],[28,31],[40,40],[38,52],[26,60],[4,60]]],
+    // S
+    [[[86,8],[72,2],[58,6],[53,17],[60,27],[76,33],[85,43],[81,55],[68,61],[52,56]]],
+    // C
+    [[[134,12],[122,2],[108,6],[100,20],[99,40],[107,55],[121,61],[136,52]]],
+  ];
+  const stroke=(letter,r,dx,dy,color,alpha=1)=>letter.forEach(line=>{
+    for(let i=0;i<line.length-1;i++){
+      const [x1,y1]=line[i],[x2,y2]=line[i+1],n=Math.ceil(Math.hypot(x2-x1,y2-y1)/1.5);
+      for(let k=0;k<=n;k++){
+        const x=x1+(x2-x1)*k/n,y=y1+(y2-y1)*k/n;
+        const sx=OX+x+(30-y)*0.18+dx,sy=OY+y+dy;            // inclinaison vers la droite
+        C(typeof color==='function'?color(y):color,sx,sy,r,alpha);
+      }
+    }
+  });
+  // Lettres seules : taille 50 %, penchées à gauche, dégradé de rouge sombre
+  const K=0.5,TILT=0.16;
+  const draw=(letter,r,color,dx=0,dy=0)=>letter.forEach(line=>{
+    for(let i=0;i<line.length-1;i++){
+      const [x1,y1]=line[i],[x2,y2]=line[i+1],n=Math.ceil(Math.hypot(x2-x1,y2-y1));
+      for(let k=0;k<=n;k++){
+        const x=x1+(x2-x1)*k/n,y=y1+(y2-y1)*k/n;
+        C(typeof color==='function'?color(y):color,OX+(x-(30-y)*TILT)*K+dx,OY+y*K+dy,r);
+      }
+    }
+  });
+  const STOPS=[0xC4161C,0xAC1218,0x940E15,0x7C0B12,0x64080F,0x4E060C,0x3A0408];
+  const grad=y=>STOPS[Math.max(0,Math.min(STOPS.length-1,Math.floor(y/9.2)))];
+  LETTERS.forEach(l=>{
+    draw(l,6.5,0x050508);     // contour noir
+    draw(l,5.3,0xD8C8C8);     // fin liseré clair pour la lisibilité sur la brique
+    draw(l,4.2,grad);
+  });
+
+  // affiches
+  [[300,130,0xC8B890],[324,138,0x8FA8B8],[312,168,0xB87060]].forEach(([x,y,c])=>{R(c,x,y,22,30,0.75);R(0x201818,x+3,y+5,16,3);R(0x201818,x+3,y+12,12,2);R(0x2E1A24,x+15,y+24,7,6);});
+  // lampadaires
+  [400,740].forEach(x=>{for(let i=0;i<9;i++){g.fillStyle(0xFFD070,0.025);g.fillTriangle(x-24,76,x-64-i*5,232,x+16+i*5,232);}R(0x15161E,x,70,5,162);R(0x15161E,x-28,68,33,5);R(0xFFE6A0,x-32,72,16,7);C(0xFFE6A0,x-24,79,5,0.6);});
+  // escalier de secours, bennes
+  [96,150].forEach(y=>{R(0x15161E,620,y,70,5);for(let x=622;x<690;x+=8)R(0x15161E,x,y-18,2,18);R(0x15161E,620,y-20,70,2);});
+  [440,640].forEach(x=>{R(0x14301F,x,190,60,44);R(0x1F4A30,x,190,60,6);R(0x0C1F14,x+10,202,4,28);R(0x0C1F14,x+44,202,4,28);});
+  R(0x1A1A22,0,232,800,48);R(0x30303C,0,232,800,3);
+  done('bg0',800,280);
+
+  const f=painter(scene,5);
+  f.R(0x12131C,0,0,800,175);
+  for(let y=2,r=0,h=8;y<175;y+=h+2,r++,h+=2)for(let x=-(r%2)*h;x<800;x+=h*2+2)f.R([0x1C1E2A,0x222432,0x191B26][f.rnd(3)],x,y,h*2,h);
+  [[90,60,90,0xFFFFFF],[390,30,110,0xFFD070],[620,80,80,0xFFFFFF]].forEach(([x,y,w])=>{f.g.fillStyle(0x3A4A70,0.45);f.g.fillEllipse(x,y,w,17);});
+  f.g.fillStyle(0xFFD070,0.3);f.g.fillEllipse(390,30,40,6);f.g.fillStyle(0xFF2E88,0.3);f.g.fillEllipse(80,60,34,5);
+  f.done('floor0',800,175);
 }
 
 /* ─── TEXTURE ASSEMBLY ─── */
-function buildHeroTex(scene){
+function buildHeroTex(scene,key='hero',mirror=false){
   const NF=8,g=scene.make.graphics({add:false});
   ['idle','walk1','walk2','atk0','atk1','atk2','hurt','ko'].forEach((st,fi)=>{
     const ox=fi*FWS;
@@ -856,14 +664,14 @@ function buildHeroTex(scene){
     const bs=st.startsWith('atk')?st:(st==='walk1'||st==='walk2')?'walk':'rest';
     const lp=st==='walk1'?'walk1':st==='walk2'?'walk2':st==='hurt'?'hurt':'idle';
     // For rest/walk: bat behind body. For atk: bat+arms drawn LAST so always visible.
-    drawHeadSkin(g,ox,st==='hurt');drawHoodie(g,ox);
+    drawHeadSkin(g,ox,st==='hurt');drawHoodie(g,ox,mirror);
     drawLegs(g,ox,lp);drawBoots(g,ox,lp);
     if(!st.startsWith('atk')) drawHeroArms(g,ox,st);
     // Attack: arm+bat drawn together last, always on top
     if(st.startsWith('atk')) drawSwing(g,ox,st);
   });
-  g.generateTexture('hero',FWS*NF,FHS);g.destroy();
-  const t=scene.textures.get('hero');for(let i=0;i<NF;i++)t.add(i,0,i*FWS,0,FWS,FHS);
+  g.generateTexture(key,FWS*NF,FHS);g.destroy();
+  const t=scene.textures.get(key);for(let i=0;i<NF;i++)t.add(i,0,i*FWS,0,FWS,FHS);
 }
 
 function buildEnemyTex(scene,key,hasSkin,P=PAL_KAKI){
@@ -884,9 +692,9 @@ function buildEnemyTex(scene,key,hasSkin,P=PAL_KAKI){
 class BootScene extends Phaser.Scene{
   constructor(){super('Boot');}
   create(){
-    buildHeroTex(this);buildEnemyTex(this,'eskin',true);buildEnemyTex(this,'ehood',false);
+    buildHeroTex(this);buildHeroTex(this,'heroL',true);buildEnemyTex(this,'eskin',true);buildEnemyTex(this,'ehood',false);
     buildEnemyTex(this,'trevor',true,PAL_TREVOR);
-    buildBgTex(this,0);buildBgTex(this,1);buildBgTex(this,2);
+    buildRuelle(this);buildPub(this);buildStade(this);
     this.scene.start('Menu');
   }
 }
@@ -1347,7 +1155,7 @@ class GameScene extends Phaser.Scene{
     else if(h.state==='atk')hf=h.atkTimer>310?3:h.atkTimer>150?4:5;
     else if(h.state==='hurt')hf=6;
     else if(h.state==='ko')hf=7;
-    h.spr.setFrame(hf);h.spr.setFlipX(h.facing===-1);
+    h.spr.setTexture(h.facing===-1?'heroL':'hero',hf);h.spr.setFlipX(h.facing===-1);
     h.spr.setDepth(Math.round(h.y));h.shadow.setDepth(Math.round(h.y)-1);
 
     // ── STANDALONE BAT — drawn as Phaser Graphics, always fully visible ──
@@ -1483,6 +1291,9 @@ class GameScene extends Phaser.Scene{
         if(e.alertTxt)e.alertTxt.setPosition(sx,e.y-FHS*BOSS.scale-16+Math.sin(t/60)*3);
       }
       e.hpBg.setDepth(500);e.hpFill.setDepth(501);
+      // Barre de vie masquée sur les K.O. (et sur le boss, qui a sa grande barre)
+      const bar=e.state!=='ko'&&!e.boss;
+      e.hpBg.setVisible(bar);e.hpFill.setVisible(bar);
     });
   }
 }
