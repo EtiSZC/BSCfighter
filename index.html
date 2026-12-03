@@ -152,6 +152,7 @@ const JEAN_T={b:'#34343e',l:'#565664',s:'#1e1e26'};
 
 /* Jambes : jean retroussé + rangers à lacets noirs. L = [décalage avant, levée avant, décalage arrière, levée arrière] */
 function legs(s,o,J,L){
+  if(L.joint){walkLegs(s,o,J,L);return;}
   const[fx,fl,bx,bl]=L,wd=o.legW;
   [[o.x+13+bx,o.ground-bl,1],[o.x+fx,o.ground-fl,0]].forEach(([x,g,far])=>{
     const y=o.hip,lx=x+(far?3:-2);
@@ -166,7 +167,35 @@ function legs(s,o,J,L){
   });
 }
 const STAND=[0,0,0,0],SPREAD=[-3,0,3,0];
-const WALK=[[-3,0,3,0],[0,0,1,3],[3,0,-3,0],[1,3,0,0]];
+
+/* Marche : jambes articulées. p = avancement dans le cycle (0 à 1).
+   Première moitié : pied au sol, qui recule sous le corps. Seconde moitié : pied en l'air, qui repart devant. */
+function walkLegs(s,o,J,{p}){
+  const k=o.legW/9,stride=6*k,high=6*k,half=Math.round(5*k),kn=half-1,hipY=o.hip;
+  [[o.x+Math.round(18*k),(p+0.5)%1,true],[o.x+Math.round(5*k),p,false]].forEach(([hx,q,far])=>{
+    let dx,lift;
+    if(q<0.5){dx=stride-4*stride*q;lift=0;}
+    else{const t=(q-0.5)*2;dx=-stride+2*stride*t;lift=high*Math.sin(Math.PI*t);}
+    const g=Math.round(o.ground-lift),ax=Math.round(hx+dx),ay=g-10;
+    const kx=Math.round((hx+ax)/2+1+lift*0.7),ky=Math.round((hipY+ay)/2+1-lift*0.4);
+    const c=far?J.s:J.b;
+    s.P(c,[[hx-half,hipY],[hx+half,hipY],[kx+kn,ky],[kx-kn,ky]]);          // cuisse
+    s.P(c,[[kx-kn,ky-1],[kx+kn,ky-1],[ax+kn,ay],[ax-kn,ay]]);              // tibia
+    if(!far){s.R(J.l,hx-3,hipY+2,2,Math.max(1,ky-hipY-2));s.R(J.l,kx-2,ky,2,2);}
+    s.P(J.l,[[ax-kn,ay-3],[ax+kn,ay-3],[ax+kn,ay-1],[ax-kn,ay-1]]);          // revers
+    const toe=q>=0.75?-1:0;                                                // pointe relevée avant la pose
+    s.P(far?'#1c1618':'#2a2022',[[ax-kn,ay],[ax+kn,ay],[ax+kn,g-5],[ax+kn+4,g-3+toe],[ax+kn+4,g+toe],[ax-kn,g]]);
+    s.R('#4a3a3c',ax-kn+1,ay+1,2,5);for(let i=0;i<3;i++)s.R('#080606',ax+kn-3,ay+1+i*2,3,1);
+    s.R('#c8a860',ax-kn,g-2,2*kn+1,1);s.R('#0e0a0a',ax-kn,g-1,2*kn+1,1);
+  });
+}
+// 8 images : buste penché en avant, qui monte au passage des jambes
+const WALK=[...Array(8)].map((_,i)=>{
+  const p=i/8,pass=Math.abs(((p*2)%1)-0.5)<0.26;
+  return{legsPose:{joint:true,p},dx:2,dy:pass?-1:1};
+});
+// Index des images dans les textures
+const FR={walk:2,atk1:2+WALK.length,atk2:3+WALK.length,hurt:4+WALK.length,fall:5+WALK.length,ko:6+WALK.length};
 
 /* Têtes rasées */
 function skull(s,x,y,K){
@@ -358,11 +387,11 @@ const TREVOR_BOX={fw:110,fh:82,cx:41,ground:77};
 function buildCharTex(scene,key,box,draw,extra){
   const{fw,fh,cx,ground}=box,ox=fw/2-cx;
   const frames=[
-    {},{dy:1},                                                     // 0-1 repos (respiration)
-    ...WALK.map((l,i)=>({legsPose:l,dy:i%2?-1:0})),               // 2-5 marche
-    {legsPose:SPREAD,atk:0},{legsPose:SPREAD,atk:1},               // 6-7 attaque
-    {legsPose:SPREAD,arm:'down',dx:-3,headDx:-2,shut:true},        // 8 coup reçu
-    {fall:45},{fall:90},                                           // 9 chute, 10 au sol
+    {},{dy:1},                                                     // repos (respiration)
+    ...WALK,                                                       // marche
+    {legsPose:SPREAD,atk:0},{legsPose:SPREAD,atk:1},               // attaque
+    {legsPose:SPREAD,arm:'down',dx:-3,headDx:-2,shut:true},        // coup reçu
+    {fall:45},{fall:90},                                           // chute, au sol
   ];
   const canvas=document.createElement('canvas');canvas.width=fw*SC*frames.length;canvas.height=fh*SC;
   const ctx=canvas.getContext('2d');
@@ -400,11 +429,12 @@ function buildCharacters(scene){
 }
 // Origine verticale : les pieds sur la ligne du sol
 const originY=box=>box.ground/box.fh;
-// Image à afficher selon l'état ; since = horodatage du K.O.
-function charFrame(state,t,since){
-  if(state==='walk'||state==='dodge')return 2+Math.floor(t/110)%4;
-  if(state==='hurt')return 8;
-  if(state==='ko')return t-since<170?9:10;
+// Image à afficher selon l'état ; since = horodatage du K.O. ; step = durée d'une image de marche (ms),
+// réglée sur la vitesse du personnage pour que les pieds ne glissent pas
+function charFrame(state,t,since,step=60){
+  if(state==='walk'||state==='dodge')return FR.walk+Math.floor(t/step)%WALK.length;
+  if(state==='hurt')return FR.hurt;
+  if(state==='ko')return t-since<170?FR.fall:FR.ko;
   return Math.floor(t/420)%2;
 }
 
@@ -1065,7 +1095,7 @@ class GameScene extends Phaser.Scene{
     // Héros : 'heroL' (lettres pré-inversées) quand il regarde à gauche
     if(h.state==='ko'&&!h.koAt)h.koAt=t;
     let hf=charFrame(h.state,t,h.koAt);
-    if(h.state==='atk')hf=h.atkTimer>310?0:h.atkTimer>150?6:7;   // élan, impact, fin de geste
+    if(h.state==='atk')hf=h.atkTimer>310?0:h.atkTimer>150?FR.atk1:FR.atk2;   // élan, impact, fin de geste
     h.spr.setTexture(h.facing===-1?'heroL':'hero',hf);h.spr.setFlipX(h.facing===-1);
     h.spr.setDepth(Math.round(h.y));h.shadow.setDepth(Math.round(h.y)-1);
 
@@ -1075,8 +1105,9 @@ class GameScene extends Phaser.Scene{
       e.spr.setPosition(sx,e.y);e.shadow.setPosition(sx,e.y+5);
       e.hpBg.setPosition(sx,e.y-HEAD);e.hpFill.setPosition(sx,e.y-HEAD);
       if(e.state==='ko'&&!e.koAt)e.koAt=t;
-      let ef=charFrame(e.state,t,e.koAt);
-      if(e.state==='atk')ef=e.atkTimer>140?6:7;                    // poing armé puis coup
+      const step=e.boss?(e.bState==='charge'?45:110):e.personality==='rush'?65:85;
+      let ef=charFrame(e.state,t,e.koAt,step);
+      if(e.state==='atk')ef=e.atkTimer>140?FR.atk1:FR.atk2;                    // poing armé puis coup
       e.spr.setFrame(ef);e.spr.setFlipX(e.facing===-1);
       e.spr.setDepth(Math.round(e.y));e.shadow.setDepth(Math.round(e.y)-1);
       if(e.boss&&e.state!=='ko'){
