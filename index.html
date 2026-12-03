@@ -67,14 +67,14 @@ if('serviceWorker' in navigator){
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js"></script>
 <script>
 'use strict';
-const GW=800,GH=450,SC=2,FW=42,FH=54,FWS=FW*SC,FHS=FH*SC,WORLD_W=3000,FLR_TOP=310,FLR_BOT=400,FLR_MID=360;
+const GW=800,GH=450,SC=2,HEAD=124,BOSS_HEAD=156,WORLD_W=3000,FLR_TOP=310,FLR_BOT=400,FLR_MID=360;
 const LEVELS=[
   {name:'RUELLE',  ehp:70, edmg:8, espd:55,ai:'coord',waves:2},
   {name:'LE PUB',  ehp:90, edmg:12,espd:65,ai:'aggro',waves:2},
   {name:'LE STADE',ehp:120,edmg:16,espd:72,ai:'hard', waves:3,boss:true},
 ];
 // Boss de fin : Trevor
-const BOSS={hp:420,dmg:18,chargeDmg:26,spd:58,spd2:78,scale:1.35};
+const BOSS={hp:420,dmg:18,chargeDmg:26,spd:58,spd2:78};
 
 /* ─── SONS (Web Audio, générés à la volée, aucun fichier) ─── */
 const SFX=(()=>{
@@ -120,342 +120,292 @@ const SFX=(()=>{
 // Les navigateurs n'autorisent le son qu'après une action du joueur
 ['pointerdown','touchstart','keydown'].forEach(ev=>window.addEventListener(ev,()=>SFX.unlock(),{passive:true}));
 
-// pixel helper
-function px(g,c,ox,x,y,w,h){g.fillStyle(c);g.fillRect(ox+x*SC,y*SC,w*SC,h*SC);}
-
-/* ─── HEAD: SKINHEAD ─── */
-function drawHeadSkin(g,ox,hurt){
-  const s1=hurt?0xFF9878:0xF2AA80,s2=hurt?0xDE7050:0xD08858,s3=hurt?0xBC5030:0xAA6640,oc=0x1A0A06;
-  px(g,oc,ox,9,0,22,13);px(g,s2,ox,10,1,20,11);px(g,s1,ox,12,1,16,5);px(g,s1,ox,10,1,2,7);
-  px(g,s3,ox,27,2,2,8);px(g,s3,ox,10,7,3,4);
-  [13,17,21,25].forEach(x=>px(g,s3,ox,x,1,1,1));[15,19,23].forEach(x=>px(g,s3,ox,x,2,1,1));
-  px(g,0x180E08,ox,11,4,6,4);px(g,0x180E08,ox,23,4,6,4);
-  px(g,0xFFFDF5,ox,12,5,5,2);px(g,0xFFFDF5,ox,24,5,5,2);
-  px(g,0x1A2888,ox,13,5,4,2);px(g,0x1A2888,ox,25,5,4,2);
-  px(g,0x000008,ox,14,6,2,1);px(g,0x000008,ox,26,6,2,1);
-  px(g,0xEEF8FF,ox,13,5,1,1);px(g,0xEEF8FF,ox,25,5,1,1);
-  px(g,0x402810,ox,11,4,6,1);px(g,0x402810,ox,23,4,6,1);
-  px(g,0x281808,ox,11,4,3,1);px(g,0x281808,ox,27,4,2,1);
-  px(g,s3,ox,18,7,5,4);px(g,s1,ox,18,7,2,3);px(g,oc,ox,18,10,1,1);px(g,oc,ox,22,10,1,1);
-  px(g,0x6C1818,ox,13,10,14,3);px(g,0xAA5040,ox,13,10,14,1);
-  px(g,0x3C1010,ox,13,11,3,2);px(g,0x3C1010,ox,24,11,3,2);
-  px(g,s2,ox,12,12,16,1);px(g,s2,ox,14,13,12,3);px(g,s1,ox,15,13,10,2);px(g,s3,ox,14,14,2,2);
-}
-
-/* ─── HEAD: BALACLAVA ─── */
-function drawHeadHood(g,ox){
-  // Balaclava base
-  px(g,0x020202,ox,9,0,22,14);
-  px(g,0x0C0C0C,ox,10,1,20,12);
-  px(g,0x181818,ox,12,1,16,5);
-  px(g,0x0A0A0A,ox,10,6,20,6);
-  // Eye socket openings
-  px(g,0x040404,ox,12,4,8,3);
-  px(g,0x040404,ox,21,4,8,3);
-  // White sclera visible through slits
-  px(g,0xE8EED8,ox,13,5,6,2);
-  px(g,0xE8EED8,ox,22,5,6,2);
-  // Iris (pale grey-green — menacing, cold)
-  px(g,0x7A9A70,ox,14,5,4,2);
-  px(g,0x7A9A70,ox,23,5,4,2);
-  // Pupil
-  px(g,0x080808,ox,15,5,2,2);
-  px(g,0x080808,ox,24,5,2,2);
-  // Pupil highlight
-  px(g,0xDDEECC,ox,15,5,1,1);
-  px(g,0xDDEECC,ox,24,5,1,1);
-  // Eyelid shadow above slits
-  px(g,0x060606,ox,12,4,8,1);
-  px(g,0x060606,ox,21,4,8,1);
-  // Nose bump
-  px(g,0x0E0E0E,ox,18,8,4,2);
-  // Mouth slit
-  px(g,0x040404,ox,13,10,14,3);px(g,0x0A0A0A,ox,13,10,14,1);
-  // Neck
-  px(g,0x0C0C0C,ox,14,13,12,3);px(g,0x181818,ox,15,13,10,1);
-}
-
-/* ─── TORSO: HOODIE (BSC) ─── */
-function drawHoodie(g,ox,mirror){
-  px(g,0x04040C,ox,4,15,34,15);px(g,0x0E0E1A,ox,5,16,32,13);px(g,0x1C1C28,ox,6,16,30,5);px(g,0x060610,ox,5,22,32,7);
-  px(g,0x14141E,ox,13,14,16,4);px(g,0x06060E,ox,15,14,12,2);
-  px(g,0x06060E,ox,17,19,8,10);px(g,0x141420,ox,18,19,6,9);
-  // « BSC » entre les bras (x 11 à 27) ; mirror : lettres inversées avant le retournement du sprite
-  ['BSC'].forEach(txt=>[...txt].forEach((ch,i)=>GLYPHS[ch].forEach((row,r)=>[...row].forEach((v,c)=>{
-    const x=i*6+c;
-    if(v==='1')px(g,0xEEEEFF,ox,11+(mirror?16-x:x),18+r,1,1);
-  }))));
-}
-
-/* ─── TORSO: BOMBER KAKI ─── */
-// Palettes de blouson : kaki pour les sbires, noir doublé orange pour Trevor
-const PAL_KAKI  ={o:0x1C1C0C,b:0x50582E,h:0x686E3E,s:0x383E20,c1:0x2A2E18,c2:0x1C2010,c3:0x3E4224,z1:0x1E2210,z2:0x686E3E,z3:0x9EA068,p:0x282C18};
-const PAL_TREVOR={o:0x050505,b:0x1C1C22,h:0x2C2C34,s:0x101014,c1:0xC85A00,c2:0x7A3400,c3:0xFF7A1A,z1:0x0A0A0A,z2:0xFF7A1A,z3:0xFFC080,p:0x0A0A0E};
-function drawBomber(g,ox,P=PAL_KAKI){
-  px(g,P.o,ox,4,15,34,15);px(g,P.b,ox,5,16,32,13);px(g,P.h,ox,6,16,30,5);px(g,P.s,ox,5,22,32,7);
-  px(g,P.c1,ox,13,14,16,4);px(g,P.c2,ox,13,14,16,1);px(g,P.c3,ox,15,15,12,2);
-  px(g,P.z1,ox,18,15,4,11);px(g,P.z2,ox,19,15,2,11);px(g,P.z3,ox,19,15,1,10);
-  px(g,P.s,ox,6,18,8,6);px(g,P.p,ox,6,18,8,1);
-  px(g,P.s,ox,28,18,8,6);px(g,P.p,ox,28,18,8,1);
-  px(g,P.s,ox,5,16,8,4);px(g,P.s,ox,29,16,8,4);
-}
-
-/* ─── LEGS ─── */
-function drawLegs(g,ox,pose){
-  const j1=0x1C3058,j2=0x2A4272,j3=0x091428,jd=0x060E20;
-  if(pose==='idle'){
-    px(g,jd,ox,8,29,28,17);px(g,j1,ox,9,30,11,15);px(g,j2,ox,10,30,8,7);
-    px(g,j3,ox,18,30,4,15);px(g,j1,ox,22,30,10,15);px(g,j2,ox,23,30,7,7);
-    px(g,j3,ox,9,30,1,15);px(g,j3,ox,31,30,1,15);
-  }else if(pose==='walk1'){
-    px(g,jd,ox,10,30,11,16);px(g,j3,ox,11,30,10,15);px(g,j2,ox,12,30,6,6);
-    px(g,jd,ox,19,28,13,18);px(g,j1,ox,20,29,11,16);px(g,j2,ox,21,29,7,7);px(g,j3,ox,20,29,1,16);
-  }else if(pose==='walk2'){
-    px(g,jd,ox,7,28,13,18);px(g,j1,ox,8,29,11,16);px(g,j2,ox,9,29,7,7);px(g,j3,ox,8,29,1,16);
-    px(g,jd,ox,20,30,11,16);px(g,j3,ox,21,30,10,15);px(g,j2,ox,22,30,6,6);
-  }else{
-    px(g,jd,ox,11,29,28,17);px(g,j1,ox,12,30,11,15);px(g,j2,ox,13,30,8,7);
-    px(g,j3,ox,21,30,4,15);px(g,j1,ox,25,30,10,15);px(g,j2,ox,26,30,7,7);
-  }
-}
-
-/* ─── BOOTS ─── */
-function drawBoots(g,ox,pose){
-  const b1=0x12122A,b2=0x1E1E38,b3=0x050510,bt=0x2A2A44;
-  if(pose==='idle'){
-    px(g,b3,ox,7,45,14,8);px(g,b1,ox,8,45,13,7);px(g,b2,ox,8,45,11,3);px(g,bt,ox,8,45,5,1);
-    px(g,b3,ox,21,45,13,8);px(g,b1,ox,22,45,12,7);px(g,b2,ox,22,45,10,3);px(g,bt,ox,22,45,5,1);
-  }else if(pose==='walk1'){
-    px(g,b3,ox,9,46,14,7);px(g,b1,ox,10,46,13,6);px(g,b2,ox,10,46,9,3);
-    px(g,b3,ox,18,44,13,8);px(g,b1,ox,19,44,12,7);px(g,b2,ox,19,44,10,3);px(g,bt,ox,19,44,5,1);
-  }else if(pose==='walk2'){
-    px(g,b3,ox,5,44,13,8);px(g,b1,ox,6,44,12,7);px(g,b2,ox,6,44,10,3);px(g,bt,ox,6,44,5,1);
-    px(g,b3,ox,21,46,13,7);px(g,b1,ox,22,46,12,6);px(g,b2,ox,22,46,9,3);
-  }else{
-    px(g,b3,ox,10,45,14,8);px(g,b1,ox,11,45,13,7);px(g,b2,ox,11,45,11,3);
-    px(g,b3,ox,25,45,13,8);px(g,b1,ox,26,45,12,7);px(g,b2,ox,26,45,10,3);
-  }
-}
-
-/* ─── HERO ARMS ─── */
-function drawHeroArms(g,ox,state){
-  const a1=0x0E0E1A,a2=0x1C1C28,a3=0x040408,hc=0xE09060,hs=0xB07040;
-  const L=(lx,ly)=>{px(g,a3,ox,lx-1,ly-1,7,15);px(g,a1,ox,lx,ly,6,13);px(g,a2,ox,lx+1,ly,4,5);px(g,hc,ox,lx+1,ly+13,4,5);px(g,hs,ox,lx+1,ly+16,3,2);};
-  const R=(rx,ry)=>{px(g,a3,ox,rx-1,ry-1,7,15);px(g,a1,ox,rx,ry,6,13);px(g,a2,ox,rx+1,ry,4,5);px(g,hc,ox,rx+1,ry+13,4,5);px(g,hs,ox,rx+1,ry+16,3,2);};
-  if(state==='idle'){L(2,16);R(32,16);}
-  else if(state==='hurt'){L(0,16);R(34,16);}
-  else if(state==='walk1'){L(0,15);R(33,16);}
-  else if(state==='walk2'){L(3,16);R(29,15);}
-  // atk frames handled by drawSwing() — not called here
-}
-
-/* ─── COMBINED ARM+BAT SWING (drawn last, always on top) ─── */
-// All 3 frames share one coordinate system:
-//   shoulder: (33, 18)   [right shoulder, fixed]
-//   Arm segments drawn shoulder→elbow→wrist
-//   Bat drawn wrist→barrel (always at end of arm)
-function drawSwing(g,ox,state){
-  // ── Colour palette ───────────────────────────────────────────────────────
-  const a1=0x0E0E1A,a2=0x1C1C28,a3=0x040408,hc=0xE09060,hs=0xB07040;
-  const BD=0x3C2010,B1=0x9A6E3C,B2=0xD4A96A,BH=0xF0D8A0,BS=0x6B4020,GT=0x1A0C04;
-
-  // Thick diagonal arm segment shoulder→elbow or elbow→wrist
-  const armSeg=(x1,y1,x2,y2)=>{
-    const dx=x2-x1,dy=y2-y1,st=Math.max(Math.abs(dx),Math.abs(dy),1);
-    for(let i=0;i<=st;i++){
-      const t=i/st,x=Math.round(x1+dx*t),y=Math.round(y1+dy*t);
-      px(g,a3,ox,x-1,y-1,7,7);
-      px(g,a1,ox,x,  y,  5,5);
-      px(g,a2,ox,x,  y,  2,2);
-    }
+/* ═══════════════ PERSONNAGES (grille de pixels, trois quarts, tournés vers la droite) ═══════════════ */
+const OUT='#0b0806';
+function Sprite(w,h){
+  const p=new Array(w*h).fill(null);
+  const set=(x,y,c)=>{if(x>=0&&y>=0&&x<w&&y<h)p[y*w+x]=c;};
+  const inside=(pts,x,y)=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const[a,b]=pts[i],[d,e]=pts[j];if((b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c=!c;}return c;};
+  return{w,h,px:p,set,
+    // forme remplie, avec ou sans contour
+    P(c,pts,outline=true){
+      const m=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(inside(pts,x+.5,y+.5))m.push([x,y]);
+      if(outline){const k=new Set(m.map(([x,y])=>x+','+y));m.forEach(([x,y])=>[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{if(!k.has((x+dx)+','+(y+dy)))set(x+dx,y+dy,OUT);}));}
+      m.forEach(([x,y])=>set(x,y,c));
+    },
+    F(c,pts){this.P(c,pts,false);},
+    R(c,x,y,wd=1,ht=1){for(let j=0;j<ht;j++)for(let i=0;i<wd;i++)set(x+i,y+j,c);},
+    // colle une autre grille par-dessus, décalée
+    blit(o,dx=0,dy=0){for(let j=0;j<o.h;j++)for(let i=0;i<o.w;i++){const c=o.px[j*o.w+i];if(c)set(i+dx,j+dy,c);}},
   };
+}
+const SKIN ={l:'#f6bd93',b:'#e29c70',s:'#b8704c',d:'#8a4c34'};
+const SKIN2={l:'#eeb088',b:'#d48c62',s:'#a86244',d:'#7c412c'};
+const SKIN3={l:'#e8a47c',b:'#c87e58',s:'#9c563a',d:'#6e3724'};
+const KHAKI ={b:'#56602f',l:'#7a864a',s:'#343c1c'};
+const NOIR  ={b:'#222026',l:'#46424e',s:'#121015'};
+const ROUGE ={b:'#a81a1e',l:'#d83c34',s:'#6a0c12'};
+const JEAN_H={b:'#2c4670',l:'#4a6a9c',s:'#1a2c4a'};
+const JEAN_S={b:'#6484ac',l:'#92b0d0',s:'#40587c'};
+const JEAN_C={b:'#26242c',l:'#44404c',s:'#16141a'};
+const JEAN_T={b:'#34343e',l:'#565664',s:'#1e1e26'};
 
-  // Thick bat segment from handle (hx,hy) to barrel tip (tx,ty)
-  // Barrel is always the TIP end (impact side toward enemy)
-  const batSeg=(hx,hy,tx,ty)=>{
-    const dx=tx-hx,dy=ty-hy,st=Math.max(Math.abs(dx),Math.abs(dy),1);
-    for(let i=0;i<=st;i++){
-      const t=i/st,x=Math.round(hx+dx*t),y=Math.round(hy+dy*t);
-      const thick=t<0.18?4:t<0.65?8:9;
-      const col=t<0.18?B1:t<0.6?B2:t<0.88?B1:BS;
-      px(g,BD,ox,x-1,y-1,thick+2,thick+2);
-      px(g,col,ox,x,y,thick,thick);
-      px(g,BH,ox,x,y,2,2);
-    }
+/* Jambes : jean retroussé + rangers à lacets noirs. L = [décalage avant, levée avant, décalage arrière, levée arrière] */
+function legs(s,o,J,L){
+  const[fx,fl,bx,bl]=L,wd=o.legW;
+  [[o.x+13+bx,o.ground-bl,1],[o.x+fx,o.ground-fl,0]].forEach(([x,g,far])=>{
+    const y=o.hip,lx=x+(far?3:-2);
+    s.P(far?J.s:J.b,[[x,y],[x+wd,y],[x+wd+(far?2:-1),g-12],[lx,g-12]]);
+    if(!far)s.R(J.l,x+1,y+2,2,Math.max(2,g-12-y-5));
+    s.R(J.s,lx,g-14,wd+(far?-1:1),1);
+    s.P(J.l,[[lx,g-13],[lx+wd,g-13],[lx+wd,g-11],[lx,g-11]]);
+    s.P(far?'#1c1618':'#2a2022',[[lx,g-10],[lx+wd,g-10],[lx+wd,g-5],[lx+wd+4,g-3],[lx+wd+4,g],[lx,g]]);
+    s.R('#4a3a3c',lx+1,g-9,2,5);s.R('#6a5658',lx+wd,g-4,3,1);
+    for(let k=0;k<3;k++)s.R('#080606',lx+wd-3,g-9+k*2,3,1);
+    s.R('#c8a860',lx,g-2,wd+4,1);s.R('#0e0a0a',lx,g-1,wd+4,1);
+  });
+}
+const STAND=[0,0,0,0],SPREAD=[-3,0,3,0];
+const WALK=[[-3,0,3,0],[0,0,1,3],[3,0,-3,0],[1,3,0,0]];
+
+/* Têtes rasées */
+function skull(s,x,y,K){
+  s.P(K.b,[[x+4,y],[x+11,y],[x+14,y+2],[x+15,y+6],[x+15,y+9],[x+14,y+13],[x+11,y+15],[x+6,y+15],[x+2,y+11],[x,y+7],[x+1,y+3]]);
+  s.F(K.l,[[x+6,y+1],[x+11,y+1],[x+13,y+3],[x+13,y+5],[x+6,y+4]]);
+  s.F(K.s,[[x+1,y+4],[x+4,y+3],[x+4,y+10],[x+6,y+14],[x+3,y+11],[x+1,y+7]]);
+  s.R('#fff0dc',x+9,y+1,2,1);
+  [[5,2],[7,1],[3,3],[8,3],[2,5],[6,3],[4,1],[11,3],[3,6]].forEach(([a,b])=>s.R(K.s,x+a,y+b));
+  s.P(K.b,[[x+2,y+7],[x+4,y+7],[x+4,y+11],[x+2,y+10]]);s.R(K.d,x+3,y+8,1,2);
+}
+function eyes(s,x,y,iris,K,shut){
+  s.R(K.d,x+7,y+5,4,1);s.R(K.d,x+12,y+5,3,1);s.R(K.d,x+10,y+6,1,1);s.R(K.d,x+12,y+6,1,1);
+  if(shut){s.R(OUT,x+8,y+7,3,1);s.R(OUT,x+12,y+7,2,1);}
+  else{s.R('#f4efe6',x+8,y+7,2,1);s.R(iris,x+10,y+7);s.R('#f4efe6',x+12,y+7);s.R(iris,x+13,y+7);}
+  s.R(K.s,x+11,y+7,1,3);s.R(K.l,x+12,y+8,1,2);s.R(K.d,x+11,y+10,3,1);
+}
+function headHero(s,x,y,shut){
+  const K=SKIN;skull(s,x,y,K);eyes(s,x,y,'#2a4aa8',K,shut);
+  s.R('#8a2c20',x+7,y+3,1,3);s.R('#8a3428',x+9,y+12,5,1);s.R(K.l,x+10,y+13,3,1);
+  s.R(K.s,x+11,y+14);s.R(K.l,x+8,y+9,2,1);
+}
+function headThug(s,x,y,shut){
+  const K=SKIN2;skull(s,x,y,K);eyes(s,x,y,'#3a2814',K,shut);
+  s.F(K.s,[[x+5,y+11],[x+14,y+11],[x+13,y+14],[x+11,y+15],[x+6,y+15]]);
+  [[6,12],[8,13],[10,14],[12,12],[7,14],[13,13]].forEach(([a,b])=>s.R(K.d,x+a,y+b));
+  s.R('#4a100c',x+9,y+12,5,1);s.R('#e8e0d0',x+10,y+12,2,1);s.R(K.d,x+6,y+2);s.R(K.l,x+6,y+3,3,1);
+}
+function headHood(s,x,y,shut){
+  s.P('#17151a',[[x+4,y],[x+11,y],[x+14,y+2],[x+15,y+6],[x+15,y+10],[x+14,y+13],[x+11,y+16],[x+5,y+16],[x+2,y+12],[x,y+7],[x+1,y+3]]);
+  s.F('#2e2a36',[[x+6,y+1],[x+11,y+1],[x+13,y+3],[x+7,y+4],[x+4,y+3]]);
+  s.F('#0a090c',[[x+1,y+4],[x+4,y+5],[x+4,y+13],[x+1,y+8]]);
+  s.P(SKIN2.b,[[x+6,y+6],[x+15,y+6],[x+15,y+9],[x+6,y+9]]);
+  s.R(SKIN2.s,x+6,y+6,9,1);s.R('#080606',x+7,y+6,4,1);s.R('#080606',x+12,y+6,3,1);
+  if(shut){s.R(OUT,x+8,y+7,3,1);s.R(OUT,x+12,y+7,2,1);}
+  else{s.R('#e8eed8',x+8,y+7,2,1);s.R('#5a7a50',x+10,y+7);s.R('#e8eed8',x+12,y+7);s.R('#5a7a50',x+13,y+7);}
+  s.R('#34303c',x+11,y+10,3,1);s.P('#4a1812',[[x+9,y+12],[x+14,y+12],[x+13,y+14],[x+10,y+14]]);
+  for(let i=0;i<5;i++)s.R('#2e2a36',x+5+i*2,y+15);
+}
+function headTrevor(s,x,y,shut){
+  const K=SKIN3;skull(s,x,y,K);eyes(s,x,y,'#101010',K,shut);
+  s.R(K.d,x+6,y+5,9,1);
+  s.R('#f8d0b8',x+9,y+2,1,3);s.R('#f8d0b8',x+10,y+4,1,2);s.R('#f8d0b8',x+11,y+8);s.R('#f0b8a0',x+9,y+9,1,2);
+  s.F(K.s,[[x+5,y+11],[x+14,y+12],[x+13,y+14],[x+11,y+15],[x+6,y+15]]);
+  s.R(K.d,x+8,y+13,6,1);s.R('#6a1c14',x+9,y+12,5,1);s.R(K.l,x+9,y+14,3,1);
+}
+
+/* Batte et poing fermé sur le manche */
+function bat(s,x1,y1,x2,y2){
+  const n=40,pts=[];
+  for(let i=0;i<=n;i++){const t=i/n;pts.push([x1+(x2-x1)*t,y1+(y2-y1)*t,t<.35?1:1+(t-.35)*3.2]);}
+  const dot=(c,x,y,r)=>{for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++)if(i*i+j*j<=r*r)s.R(c,Math.round(x)+i,Math.round(y)+j);};
+  pts.forEach(([x,y,r])=>dot(OUT,x,y,r+1.2));
+  pts.forEach(([x,y,r],i)=>dot(i<14?'#3a1c10':'#a8743c',x,y,r));
+  pts.forEach(([x,y,r],i)=>{if(i>15)dot('#e8c488',x-.8,y-.6,Math.max(.5,r-1.8));});
+}
+function fist(s,x,y,K=SKIN){
+  s.P(K.b,[[x+1,y],[x+6,y],[x+7,y+1],[x+7,y+6],[x+6,y+7],[x+1,y+7],[x,y+6],[x,y+1]]);
+  s.R(K.l,x+1,y+1,5,1);[2,4].forEach(d=>s.R(K.d,x+2,y+d,5,1));
+  s.R(K.l,x+2,y+3,4,1);s.R(K.l,x+2,y+5,4,1);s.R(K.s,x,y+2,2,4);
+}
+const LETTERS={B:['11110','10001','10001','11110','10001','10001','11110'],S:['01111','10000','10000','01110','00001','00001','11110'],C:['01111','10000','10000','10000','10000','10000','01111']};
+// mirror : lettres pré-inversées, pour rester lisibles quand le sprite est retourné
+function bsc(s,x,y,mirror){
+  const each=f=>[...'BSC'].forEach((ch,i)=>LETTERS[ch].forEach((row,r)=>[...row].forEach((v,c)=>{if(v==='1')f(x+(mirror?16-(i*6+c):i*6+c),y+r);})));
+  each((a,b)=>s.R('#050505',a+(mirror?-1:1),b+1));
+  each((a,b)=>s.R('#ffffff',a,b));
+}
+
+/* ── HÉROS : grille 80×62 ── */
+function drawHero({legsPose=STAND,arm='ready',dx=0,dy=0,headDx=0,shut=false,mirror=false}){
+  const s=Sprite(80,62),u=Sprite(80,62),T=KHAKI;
+  legs(s,{x:22,hip:39,ground:60,legW:9},JEAN_H,legsPose);
+  u.P(T.s,[[40,21],[45,23],[48,33],[44,35],[40,28]]);
+  if(arm==='ready'||arm==='down')u.P(SKIN.s,[[43,33],[48,33],[48,38],[44,38]]);
+  u.P(T.b,[[22,19],[28,17],[39,17],[45,21],[43,30],[42,40],[24,40],[22,30]]);
+  u.F(T.s,[[22,22],[26,20],[27,39],[24,39],[23,30]]);u.F(T.l,[[38,18],[43,21],[42,28],[39,22]]);
+  u.R(T.s,24,36,19,3);for(let i=25;i<43;i+=2)u.R('#262c14',i,36,1,3);
+  u.P(T.s,[[28,17],[34,21],[40,17],[39,15],[29,15]]);u.R('#e87820',31,17,7,1);u.R('#c8c8b8',34,32,1,4);
+  u.R('#2a2428',24,39,19,2);u.R('#c8c0b0',37,39,3,2);u.R(SKIN.s,31,15,8,3);
+  headHero(u,27+headDx,1,shut);
+  const arc=(cx,cy,r,a0,a1,c)=>{for(let a=a0;a<=a1;a+=2)for(let w=0;w<2;w++){const t=a*Math.PI/180;u.R(c,Math.round(cx+Math.cos(t)*(r-w*2)),Math.round(cy+Math.sin(t)*(r-w*2)));}};
+  if(arm==='ready'){          // batte armée derrière l'épaule : repos et marche
+    u.P(T.b,[[20,20],[26,19],[22,28],[21,35],[16,37],[14,29],[16,23]]);
+    u.P(T.b,[[15,32],[18,27],[24,28],[22,36],[17,37]]);
+    bat(u,26,34,5,12);fist(u,17,25);
+  }else if(arm==='impact'){   // frappe, temps 2
+    arc(46,34,23,-95,-14,'#f4e4b0');arc(46,34,17,-85,-20,'#b8a878');
+    u.P(T.b,[[21,20],[26,19],[25,30],[31,33],[48,32],[48,38],[27,39],[18,31],[18,23]]);
+    bat(u,43,36,71,31);fist(u,46,31);
+    [['#ffee88',74,25,2,4],['#ffdd44',75,34,3,2],['#fff6c0',73,38,2,3]].forEach(a=>u.R(...a));
+  }else if(arm==='follow'){   // frappe, temps 3
+    arc(44,38,23,-8,34,'#f4e4b0');
+    u.P(T.b,[[21,20],[26,19],[26,31],[44,36],[43,43],[24,41],[17,31],[18,23]]);
+    bat(u,39,37,65,55);fist(u,41,36);
+  }else{                      // bras ballant (coup reçu, chute)
+    u.P(T.b,[[20,20],[25,19],[24,28],[22,37],[16,37],[16,24]]);fist(u,15,34);
+  }
+  bsc(u,26,23,mirror);
+  s.blit(u,dx,dy);
+  return s;
+}
+
+/* ── SBIRES (skinhead / cagoulé) : grille 80×62, bomber noir ── */
+function drawThug(hood,{legsPose=STAND,arm='guard',dx=0,dy=0,headDx=0,shut=false}){
+  const s=Sprite(80,62),u=Sprite(80,62),T=NOIR,K=SKIN2;
+  legs(s,{x:22,hip:39,ground:60,legW:9},hood?JEAN_C:JEAN_S,legsPose);
+  u.P(T.s,[[40,21],[45,23],[48,32],[44,34],[40,28]]);
+  u.P(hood?'#241c1c':K.s,[[43,32],[49,32],[49,38],[44,38]]);
+  u.P(hood?'#18161c':'#e4dccc',[[28,17],[40,17],[41,40],[27,40]]);
+  if(!hood){u.R('#7a1218',31,17,7,2);u.R('#b8b0a0',34,19,1,8);}
+  const br=hood?'#c8b040':'#b01820';
+  [29,37].forEach(x=>{u.R(br,x,20,2,20);u.R('#d8d0c0',x,38,2,1);});
+  u.P(T.b,[[22,20],[28,17],[31,19],[29,28],[29,36],[23,36],[22,30]]);
+  u.P(T.b,[[40,17],[45,21],[43,30],[43,36],[39,36],[39,26],[37,20]]);
+  u.F(T.s,[[23,22],[25,21],[26,35],[23,35]]);u.F(T.l,[[41,19],[44,22],[43,26],[41,23]]);
+  u.R('#e87820',29,28,1,8);u.R('#e87820',39,27,1,9);
+  u.P(T.s,[[23,35],[29,35],[29,38],[23,38]]);u.P(T.s,[[39,35],[43,35],[43,38],[39,38]]);
+  u.R('#2a2428',28,38,12,2);u.R('#c8c0b0',33,38,3,2);u.R(K.s,31,15,8,3);
+  (hood?headHood:headThug)(u,27+headDx,1,shut);
+  const hand=(x,y)=>{
+    u.P(hood?'#241c1c':K.b,[[x,y],[x+6,y],[x+6,y+5],[x+4,y+6],[x,y+5]]);
+    u.R(hood?'#4a3c3c':K.l,x+1,y+1,4,1);u.R(hood?'#0c0808':K.s,x+2,y+3,1,2);u.R(hood?'#0c0808':K.s,x+4,y+3,1,2);
+    if(!hood){u.R('#d8a820',x,y+2,6,2);u.R('#ffe070',x+1,y+2,2,1);}
   };
+  if(arm==='guard'){
+    u.P(T.b,[[21,20],[27,19],[27,28],[24,33],[18,32],[17,25]]);
+    u.R(T.l,20,22,2,7);u.R(T.s,18,31,7,1);u.R('#b8b8c0',19,24,3,3);u.R(T.s,20,25);hand(18,32);
+  }else if(arm==='windup'){   // poing armé en arrière : prévient du coup
+    u.P(T.b,[[21,20],[27,19],[26,28],[17,30],[12,26],[14,21]]);u.R(T.l,17,23,6,2);hand(10,20);
+  }else if(arm==='punch'){
+    u.P(T.b,[[21,20],[28,19],[30,24],[52,24],[52,31],[28,31],[21,28]]);u.R(T.l,29,25,20,2);hand(52,24);
+  }else{
+    u.P(T.b,[[20,20],[26,19],[24,28],[22,37],[16,37],[16,24]]);hand(15,36);
+  }
+  s.blit(u,dx,dy);
+  return s;
+}
 
-  // Round knob (barrel tip or handle knob)
-  const knob=(cx,cy,r)=>{
-    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
-      if(dx*dx+dy*dy<=r*r){
-        const d=Math.sqrt(dx*dx+dy*dy)/r;
-        px(g,d<0.35?BH:d<0.65?B2:d<0.88?B1:BS,ox,cx+dx,cy+dy,1,1);
+/* ── TREVOR : grille 90×78, bomber rouge, sans bijoux ── */
+function drawTrevor({legsPose=STAND,arm='guard',dx=0,dy=0,headDx=0,shut=false}){
+  const s=Sprite(90,78),u=Sprite(90,78),T=ROUGE,K=SKIN3;
+  legs(s,{x:25,hip:51,ground:76,legW:12},JEAN_T,legsPose);
+  u.P(T.s,[[51,24],[60,27],[65,41],[58,44],[50,34]]);
+  u.P(K.s,[[58,42],[65,41],[66,48],[60,50]]);
+  u.P('#dcd4c4',[[31,22],[50,22],[50,52],[30,52]]);
+  u.F('#b0a898',[[31,34],[36,30],[34,50],[31,50]]);u.R(K.b,36,22,10,4);
+  [33,45].forEach(x=>u.R('#141216',x,24,2,28));
+  u.P(T.b,[[20,26],[30,21],[35,23],[32,36],[33,48],[23,48],[21,38]]);
+  u.P(T.b,[[50,21],[60,27],[56,40],[56,48],[48,48],[48,32],[46,24]]);
+  u.F(T.s,[[21,30],[25,28],[27,46],[23,46]]);u.F(T.l,[[52,23],[58,28],[56,34],[53,28]]);
+  u.R('#e87820',32,34,2,14);u.R('#e87820',48,32,2,16);
+  u.P('#e87820',[[28,22],[36,20],[35,24],[30,26]]);u.P('#e87820',[[47,20],[54,23],[50,26],[46,23]]);
+  u.R('#2a2428',31,50,19,3);u.R('#a8a49c',40,50,3,3);
+  u.R(K.s,36,17,11,5);u.R(K.d,36,20,11,1);
+  headTrevor(u,33+headDx,3,shut);
+  const wraps=(x,y)=>{u.P('#d8d0c0',[[x,y],[x+9,y],[x+10,y+7],[x+7,y+9],[x,y+7]]);u.R('#a8a090',x,y+2,9,1);u.R('#a8a090',x+1,y+5,8,1);};
+  const tattoo=(x,y)=>[[2,0],[3,1],[4,0],[2,3],[3,4],[5,3],[4,5],[1,2]].forEach(([a,b])=>u.R('#2c4458',x+a,y+b,2,1));
+  if(arm==='guard'){
+    u.P(T.b,[[19,26],[29,24],[28,34],[25,39],[15,37],[14,31]]);u.R(T.l,17,28,3,8);u.R('#e87820',15,37,11,2);
+    u.P(K.b,[[16,39],[25,39],[24,47],[17,47]]);u.R(K.l,22,40,2,6);tattoo(16,40);wraps(16,47);
+  }else if(arm==='windup'){
+    u.P(T.b,[[20,26],[31,24],[29,35],[16,38],[10,31],[13,26]]);u.R(T.l,17,28,8,2);
+    u.P(K.b,[[10,24],[18,24],[19,33],[11,33]]);tattoo(11,26);wraps(9,16);
+  }else if(arm==='punch'){
+    u.P(T.b,[[20,26],[31,24],[47,29],[47,40],[28,40],[19,34]]);u.R(T.l,28,29,16,3);u.R('#e87820',45,29,2,11);
+    u.P(K.b,[[47,30],[66,30],[66,39],[47,39]]);u.R(K.l,50,31,14,2);tattoo(52,32);wraps(65,30);
+  }else{
+    u.P(T.b,[[19,26],[28,24],[27,38],[24,45],[14,45],[15,30]]);
+    u.P(K.b,[[15,45],[23,45],[23,52],[16,52]]);wraps(15,52);
+  }
+  s.blit(u,dx,dy);
+  return s;
+}
+
+/* Rotation autour des pieds (chute) */
+function rotated(src,deg,px0,py0,W,H,px1,py1){
+  const d=Sprite(W,H),a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const rx=x-px1,ry=y-py1,sx=Math.round(px0+rx*c+ry*s),sy=Math.round(py0-rx*s+ry*c);
+    if(sx>=0&&sy>=0&&sx<src.w&&sy<src.h){const v=src.px[sy*src.w+sx];if(v)d.set(x,y,v);}
+  }
+  return d;
+}
+
+/* ─── ASSEMBLAGE DES TEXTURES ─── */
+// FW×FH : taille d'une image ; cx : axe du corps dans le dessin ; ground : ligne du sol
+const HERO_BOX  ={fw:100,fh:66,cx:34,ground:61};
+const TREVOR_BOX={fw:110,fh:82,cx:41,ground:77};
+function buildCharTex(scene,key,box,draw,extra){
+  const{fw,fh,cx,ground}=box,ox=fw/2-cx;
+  const frames=[
+    {},{dy:1},                                                     // 0-1 repos (respiration)
+    ...WALK.map((l,i)=>({legsPose:l,dy:i%2?-1:0})),               // 2-5 marche
+    {legsPose:SPREAD,atk:0},{legsPose:SPREAD,atk:1},               // 6-7 attaque
+    {legsPose:SPREAD,arm:'down',dx:-3,headDx:-2,shut:true},        // 8 coup reçu
+    {fall:45},{fall:90},                                           // 9 chute, 10 au sol
+  ];
+  const canvas=document.createElement('canvas');canvas.width=fw*SC*frames.length;canvas.height=fh*SC;
+  const ctx=canvas.getContext('2d');
+  frames.forEach((f,i)=>{
+    let out=Sprite(fw,fh);
+    if(f.fall){
+      const body=draw({arm:'down',shut:true});
+      if(f.fall===45)out=rotated(body,-45,cx,ground-1,fw,fh,fw/2+18,ground-9);   // bascule en arrière
+      else{
+        // couché sur le dos, tête en arrière, centré et posé au sol
+        const r=Sprite(body.h,body.w);let x0=1e9,x1=0,y1=0;
+        for(let y=0;y<body.h;y++)for(let x=0;x<body.w;x++){const v=body.px[y*body.w+x];if(!v)continue;const nx=y,ny=body.w-1-x;r.set(nx,ny,v);x0=Math.min(x0,nx);x1=Math.max(x1,nx);y1=Math.max(y1,ny);}
+        out.blit(r,Math.round(fw/2-(x0+x1)/2),ground-1-y1);
       }
+      if(extra&&f.fall===90)extra(out,fw,ground);
+    }else{
+      const o=Object.assign({},f);
+      if(f.atk!==undefined)o.arm=draw.attack[f.atk];
+      out.blit(draw(o),ox,0);
     }
-  };
-
-  // Grip tape at handle
-  const grip=(hx,hy,dx,dy)=>{
-    px(g,GT,ox,hx,hy,5,2);px(g,GT,ox,hx+dx,hy+dy,5,2);
-    px(g,0x3A2010,ox,hx+1,hy,3,1);px(g,0x3A2010,ox,hx+dx+1,hy+dy,3,1);
-  };
-
-  // Left arm in guard/balance position
-  const Lguard=(lx,ly)=>{
-    px(g,a3,ox,lx-1,ly-1,7,12);px(g,a1,ox,lx,ly,5,11);
-    px(g,a2,ox,lx,ly,2,5);px(g,hc,ox,lx+1,ly+9,4,4);
-  };
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // The swing arc goes RIGHT (toward enemies in facing direction):
-  //
-  //   atk0 (wind-up):     bat VERTICAL, barrel UP at (34,2)
-  //                        arm raised on right side
-  //
-  //   atk1 (45° swing):   bat at 45°, barrel upper-RIGHT at (41,12)
-  //                        arm extending forward-right — KEY FRAME
-  //
-  //   atk2 (follow-thru): bat near-HORIZONTAL, barrel right at (41,21)
-  //                        arm fully extended
-  //
-  // Barrel arc: (34,2) → (41,12) → (41,21)  =  sweeps from UP to RIGHT  ✓
-  // ─────────────────────────────────────────────────────────────────────────
-
-  if(state==='atk0'){
-    // ── WIND-UP ─── bat vertical, arm raised ────────────────────────────────
-    // Right arm: shoulder(33,18)→elbow(35,13)→wrist(34,21)
-    Lguard(2,16);
-    armSeg(33,18, 35,13);       // upper arm going up-right
-    armSeg(35,13, 34,21);       // forearm coming back down to grip
-    px(g,a2,ox,34,12,5,5);      // elbow highlight
-    // Bat: VERTICAL, handle at (34,21), barrel tip at (34,2)
-    knob(34,2,4);               // barrel tip (top, round)
-    batSeg(34,21, 34,2);        // handle→barrel going straight UP
-    grip(32,19,0,3);            // grip tape on handle
-    knob(34,24,3);              // knob at handle bottom
-    // Hand gripping handle
-    px(g,a3,ox,32,20,8,8);px(g,hc,ox,33,21,6,6);px(g,hs,ox,34,23,4,3);
-
-  }else if(state==='atk1'){
-    // ── MID-SWING 45° ─── arm drives forward-right, bat sweeps right ────────
-    // Right arm: shoulder(33,18)→elbow(37,22)→wrist(35,28)
-    // Bat: handle(35,28)→barrel tip(41,12)  =  UP-RIGHT at 45°  ✓
-    Lguard(2,17);
-    armSeg(33,18, 37,22);       // upper arm forward-right
-    armSeg(37,22, 35,28);       // forearm extending forward
-    px(g,a2,ox,36,21,5,5);      // elbow
-    // Bat 45° — handle at wrist(35,28), barrel upper-right at (41,12)
-    knob(40,13,4);              // barrel tip — upper-right
-    batSeg(35,28, 41,13);       // handle→barrel: clear 45° line going RIGHT
-    grip(34,26,0,3);
-    knob(36,31,3);              // handle knob
-    // Hand on grip
-    px(g,a3,ox,33,27,8,8);px(g,hc,ox,34,28,6,6);px(g,hs,ox,35,30,4,3);
-    // Motion trail showing the arc path
-    px(g,0x1A1A2A,ox,34,5,4,16);  // ghost of vertical position
-    px(g,0x141420,ox,36,7,3,12);
-
-  }else if(state==='atk2'){
-    // ── FOLLOW-THROUGH ─── bat near-horizontal, arm fully extended ──────────
-    // Right arm: shoulder(33,18)→elbow(37,23)→wrist(33,28)
-    // Bat: handle(33,28)→barrel(41,21)  =  near-horizontal going RIGHT  ✓
-    Lguard(3,18);
-    armSeg(33,18, 37,23);       // upper arm
-    armSeg(37,23, 33,28);       // forearm
-    px(g,a2,ox,36,22,5,5);
-    // Bat near-horizontal: handle(33,28)→barrel(41,21)
-    knob(40,21,4);              // barrel tip — right side
-    batSeg(33,28, 41,21);       // near-horizontal going RIGHT
-    grip(31,26,0,3);
-    knob(34,31,3);
-    // Hand
-    px(g,a3,ox,31,27,8,8);px(g,hc,ox,32,28,6,6);px(g,hs,ox,33,30,4,3);
-    // Impact sparks at barrel tip (right side = where enemy is)
-    px(g,0xFFEE88,ox,40,17,4,4);
-    px(g,0xFFFF66,ox,41,16,2,3);
-    px(g,0xF0D060,ox,39,23,4,3);
-    px(g,0xFFDD44,ox,41,20,2,2);
-  }
+    for(let y=0;y<fh;y++)for(let x=0;x<fw;x++){const v=out.px[y*fw+x];if(v){ctx.fillStyle=v;ctx.fillRect((i*fw+x)*SC,y*SC,SC,SC);}}
+  });
+  const tex=scene.textures.addCanvas(key,canvas);
+  frames.forEach((_,i)=>tex.add(i,0,i*fw*SC,0,fw*SC,fh*SC));
 }
-
-
-
-
-
-/* ─── ENEMY ARMS ─── */
-function drawEnemyArms(g,ox,state,hasSkin,P=PAL_KAKI){
-  const a1=P.b,a2=P.h,a3=P.o,hc=hasSkin?0xE09060:0x242424,brs=0xCCAA00,bhl=0xFFDD22;
-  const L=(lx,ly)=>{px(g,a3,ox,lx-1,ly-1,7,15);px(g,a1,ox,lx,ly,6,13);px(g,a2,ox,lx+1,ly,4,5);px(g,hc,ox,lx+1,ly+13,4,5);px(g,brs,ox,lx+1,ly+13,4,4);px(g,bhl,ox,lx+1,ly+13,2,1);};
-  const R=(rx,ry)=>{px(g,a3,ox,rx-1,ry-1,7,15);px(g,a1,ox,rx,ry,6,13);px(g,a2,ox,rx+1,ry,4,5);px(g,hc,ox,rx+1,ry+13,4,5);px(g,brs,ox,rx+1,ry+13,4,4);px(g,bhl,ox,rx+2,ry+13,2,1);};
-  if(state==='idle'){L(2,16);R(32,16);}
-  else if(state==='walk1'){L(0,15);R(33,16);}
-  else if(state==='walk2'){L(3,16);R(29,15);}
-  else if(state==='hurt'){L(4,16);R(33,16);}
-  else if(state==='atk'){
-    // Punching fist extends left — offset by +5 to stay in positive coords
-    px(g,a3,ox,2,17,9,13);px(g,a1,ox,3,18,8,12);px(g,a2,ox,4,18,5,5);
-    px(g,hc,ox,2,28,7,5);px(g,brs,ox,1,27,8,5);px(g,bhl,ox,1,27,4,2);
-    px(g,0xF8EED0,ox,2,26,3,1);
-    R(31,15);
-  }
+function buildCharacters(scene){
+  const hero=mirror=>Object.assign(o=>drawHero(Object.assign({mirror},o)),{attack:['impact','follow']});
+  const thug=hood=>Object.assign(o=>drawThug(hood,o),{attack:['windup','punch']});
+  const droppedBat=(out,fw,ground)=>bat(out,fw/2-6,ground-3,fw/2+30,ground-3);
+  buildCharTex(scene,'hero',HERO_BOX,hero(false),droppedBat);
+  buildCharTex(scene,'heroL',HERO_BOX,hero(true),droppedBat);
+  buildCharTex(scene,'eskin',HERO_BOX,thug(false));
+  buildCharTex(scene,'ehood',HERO_BOX,thug(true));
+  buildCharTex(scene,'trevor',TREVOR_BOX,Object.assign(o=>drawTrevor(o),{attack:['windup','punch']}));
 }
-
-/* ─── BASEBALL BAT resting/walk only ─── */
-// Attack bat is drawn inside drawSwing() to guarantee arm+bat are connected
-function drawBat(g,ox,state){
-  const BD=0x3C2010,B1=0x9A6E3C,B2=0xD4A96A,BH=0xF0D8A0,BS=0x6B4020,GT=0x1A0C04;
-  const knob=(cx,cy,r)=>{
-    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
-      if(dx*dx+dy*dy<=r*r){const d=Math.sqrt(dx*dx+dy*dy)/r;px(g,d<0.4?BH:d<0.7?B2:d<0.9?B1:BS,ox,cx+dx,cy+dy,1,1);}
-    }
-  };
-  // Only called for rest/walk states now
-  knob(38,3,4);
-  px(g,BD,ox,34,3,10,26);
-  px(g,B1,ox,35,4,7,22);
-  px(g,BH,ox,35,4,2,18);
-  px(g,B2,ox,37,4,3,18);
-  px(g,BS,ox,40,4,2,18);
-  px(g,BD,ox,35,22,7,8);
-  px(g,B1,ox,36,22,5,7);
-  px(g,B2,ox,36,22,2,6);
-  px(g,BS,ox,39,22,2,7);
-  px(g,GT,ox,35,23,6,2);px(g,GT,ox,35,26,6,2);
-  px(g,0x3A2010,ox,36,24,4,2);px(g,0x3A2010,ox,36,27,4,2);
-  knob(38,30,4);
-}
-
-
-
-
-/* ─── KO POSE ─── */
-function drawKO(g,ox,type,P=PAL_KAKI){
-  const isHero=type==='hero',isHood=type==='hood';
-  const o=isHero?0x04040C:P.o,body=isHero?0x0E0E1A:P.b,hi=isHero?0x2A2A3C:P.h,sh=isHero?0x060610:P.s;
-  const skin=0xF2AA80,skin2=0xD08858,hand=isHood?0x242424:0xE09060;
-  // Jambes à plat, l'une légèrement repliée
-  px(g,0x060E20,ox,23,43,15,10);px(g,0x1C3058,ox,24,48,13,4);px(g,0x14243F,ox,24,44,7,4);
-  px(g,0x060E20,ox,28,39,8,6);px(g,0x2A4272,ox,29,40,6,4);px(g,0x1C3058,ox,24,44,13,3);px(g,0x2A4272,ox,25,44,10,1);
-  // Bottes, semelles vers la droite
-  px(g,0x050510,ox,36,42,6,11);px(g,0x1E1E38,ox,37,43,4,4);px(g,0x12122A,ox,37,48,4,4);px(g,0x2A2A44,ox,40,43,1,9);
-  // Buste sur le dos
-  px(g,o,ox,10,40,15,13);px(g,body,ox,11,41,13,11);px(g,hi,ox,11,41,13,3);px(g,sh,ox,11,49,13,3);
-  if(!isHero){px(g,P.z2,ox,17,41,1,8);}else{px(g,0xEEEEFF,ox,15,44,5,1);}
-  // Tête renversée, de profil, visage vers le ciel
-  if(isHood){
-    px(g,0x020202,ox,0,41,11,12);px(g,0x0C0C0C,ox,1,42,9,10);px(g,0x222222,ox,2,42,7,2);
-    px(g,0xE8EED8,ox,3,44,2,1);px(g,0xE8EED8,ox,7,44,2,1);
-  }else{
-    px(g,0x1A0A06,ox,0,41,11,12);px(g,skin2,ox,1,42,9,10);px(g,skin,ox,2,42,7,6);
-    // yeux en croix et bouche ouverte
-    [[3,44],[7,44]].forEach(([x,y])=>{[[0,0],[2,0],[1,1],[0,2],[2,2]].forEach(([dx,dy])=>px(g,0x1A0A06,ox,x-1+dx,y-1+dy,1,1));});
-    px(g,0x6C1818,ox,4,48,3,2);
-  }
-  // Bras étalé devant le corps
-  px(g,o,ox,13,46,12,6);px(g,body,ox,14,47,10,4);px(g,hi,ox,14,47,10,1);px(g,hand,ox,24,48,4,4);
-  if(!isHero)px(g,0xCCAA00,ox,24,48,2,4);
-  // Batte tombée à côté (héros seulement)
-  if(isHero){px(g,0x3C1E04,ox,2,35,22,4);px(g,0x7C5212,ox,3,36,20,2);px(g,0xB8844A,ox,3,36,14,1);}
+// Origine verticale : les pieds sur la ligne du sol
+const originY=box=>box.ground/box.fh;
+// Image à afficher selon l'état ; since = horodatage du K.O.
+function charFrame(state,t,since){
+  if(state==='walk'||state==='dodge')return 2+Math.floor(t/110)%4;
+  if(state==='hurt')return 8;
+  if(state==='ko')return t-since<170?9:10;
+  return Math.floor(t/420)%2;
 }
 
 /* ─── BACKGROUNDS ─── */
@@ -655,45 +605,11 @@ function buildRuelle(scene){
   f.done('floor0',800,175);
 }
 
-/* ─── TEXTURE ASSEMBLY ─── */
-function buildHeroTex(scene,key='hero',mirror=false){
-  const NF=8,g=scene.make.graphics({add:false});
-  ['idle','walk1','walk2','atk0','atk1','atk2','hurt','ko'].forEach((st,fi)=>{
-    const ox=fi*FWS;
-    if(st==='ko'){drawKO(g,ox,'hero');return;}
-    const bs=st.startsWith('atk')?st:(st==='walk1'||st==='walk2')?'walk':'rest';
-    const lp=st==='walk1'?'walk1':st==='walk2'?'walk2':st==='hurt'?'hurt':'idle';
-    // For rest/walk: bat behind body. For atk: bat+arms drawn LAST so always visible.
-    drawHeadSkin(g,ox,st==='hurt');drawHoodie(g,ox,mirror);
-    drawLegs(g,ox,lp);drawBoots(g,ox,lp);
-    if(!st.startsWith('atk')) drawHeroArms(g,ox,st);
-    // Attack: arm+bat drawn together last, always on top
-    if(st.startsWith('atk')) drawSwing(g,ox,st);
-  });
-  g.generateTexture(key,FWS*NF,FHS);g.destroy();
-  const t=scene.textures.get(key);for(let i=0;i<NF;i++)t.add(i,0,i*FWS,0,FWS,FHS);
-}
-
-function buildEnemyTex(scene,key,hasSkin,P=PAL_KAKI){
-  const NF=6,g=scene.make.graphics({add:false});
-  ['idle','walk1','walk2','atk','hurt','ko'].forEach((st,fi)=>{
-    const ox=fi*FWS;
-    if(st==='ko'){drawKO(g,ox,hasSkin?'skin':'hood',P);return;}
-    hasSkin?drawHeadSkin(g,ox,st==='hurt'):drawHeadHood(g,ox);
-    drawBomber(g,ox,P);drawEnemyArms(g,ox,st,hasSkin,P);
-    const lp=st==='walk1'?'walk1':st==='walk2'?'walk2':st==='hurt'?'hurt':'idle';
-    drawLegs(g,ox,lp);drawBoots(g,ox,lp);
-  });
-  g.generateTexture(key,FWS*NF,FHS);g.destroy();
-  const t=scene.textures.get(key);for(let i=0;i<NF;i++)t.add(i,0,i*FWS,0,FWS,FHS);
-}
-
 /* ═══════════════ BOOT ═══════════════ */
 class BootScene extends Phaser.Scene{
   constructor(){super('Boot');}
   create(){
-    buildHeroTex(this);buildHeroTex(this,'heroL',true);buildEnemyTex(this,'eskin',true);buildEnemyTex(this,'ehood',false);
-    buildEnemyTex(this,'trevor',true,PAL_TREVOR);
+    buildCharacters(this);
     buildRuelle(this);buildPub(this);buildStade(this);
     this.scene.start('Menu');
   }
@@ -742,7 +658,7 @@ class GameScene extends Phaser.Scene{
     // HERO
     const h=this.hero={x:130,y:FLR_MID,hp:this.startHp,state:'idle',facing:1,atkTimer:0,atkCooldown:0,dodgeTimer:0,invulnTimer:0,atkHit:false,dodgeVx:0};
     h.shadow=this.add.ellipse(0,0,44,12,0x000000,0.38).setDepth(1);
-    h.spr=this.add.sprite(0,0,'hero',0).setOrigin(0.5,1).setDepth(2);
+    h.spr=this.add.sprite(0,0,'hero',0).setOrigin(0.5,originY(HERO_BOX)).setDepth(2);
 
     // INPUT
     this.keys=this.input.keyboard.addKeys({
@@ -770,8 +686,6 @@ class GameScene extends Phaser.Scene{
     this.add.text(GW/2,10,'Z/ESP frappe   X esquive',{fontFamily:'monospace',fontSize:10,color:'#404050'}).setOrigin(0.5,0).setDepth(200).setScrollFactor(0);
 
     this.createTouchControls();
-    // Separate graphics object for the bat — drawn in world space, always visible
-    this.batGfx = this.add.graphics();
     this.rooms[0].spawned=true;this.spawnRoom(0);
   }
 
@@ -810,7 +724,7 @@ class GameScene extends Phaser.Scene{
       personality,moveTimer:Phaser.Math.Between(0,3000),
       waitTimer:personality==='rush'?2200+Math.random()*1000:0};
     e.shadow=this.add.ellipse(0,0,38,11,0x000000,0.32).setDepth(1);
-    e.spr=this.add.sprite(0,0,e.type,0).setOrigin(0.5,1);
+    e.spr=this.add.sprite(0,0,e.type,0).setOrigin(0.5,originY(type==='trevor'?TREVOR_BOX:HERO_BOX));
     e.hpBg  =this.add.rectangle(0,0,38,4,0x220000).setOrigin(0.5,0.5).setDepth(500);
     e.hpFill=this.add.rectangle(0,0,38,4,0xFF2200).setOrigin(0.5,0.5).setDepth(501);
     this.enemies.push(e);
@@ -831,7 +745,7 @@ class GameScene extends Phaser.Scene{
   spawnBoss(ri){
     const e=this.addEnemy(2860,FLR_MID,'trevor',ri,'boss',0);
     e.boss=true;e.hp=e.maxHp=BOSS.hp;
-    e.spr.setScale(BOSS.scale);e.shadow.setScale(1.4);
+    e.shadow.setScale(1.4);
     e.hpBg.setVisible(false);e.hpFill.setVisible(false);
     e.bState='intro';e.bTimer=1600;e.chargeCd=2500;e.atkCooldown=1200;e.phase2=false;
     this.boss=e;
@@ -902,7 +816,7 @@ class GameScene extends Phaser.Scene{
         else{
           // Charge ratée : il est sonné et prend plus de dégâts
           e.bState='stun';e.bTimer=1400;SFX.hit();this.cameras.main.shake(150,0.006);
-          this.floatText(e.x,e.y-FHS*BOSS.scale-10,'SONNÉ !','#FFE080','#000');
+          this.floatText(e.x,e.y-BOSS_HEAD-6,'SONNÉ !','#FFE080','#000');
         }
       }
 
@@ -977,7 +891,7 @@ class GameScene extends Phaser.Scene{
     if(h.state==='ko')return;
     if(h.state==='hurt'){if(h.invulnTimer<=0)h.state='idle';return;}
     if(h.state==='atk'){
-      if(h.atkTimer<150&&!h.atkHit){h.atkHit=true;this.heroAttack();}
+      if(h.atkTimer<=310&&!h.atkHit){h.atkHit=true;this.heroAttack();}
       if(h.atkTimer<=0)h.state='idle';
       return;
     }
@@ -1043,8 +957,7 @@ class GameScene extends Phaser.Scene{
     if(ko&&e.boss)this.bossDown(e);
 
     const pool=['POW!','BAM!','CRACK!','SMASH!','K.O!'];
-    const sc=e.boss?BOSS.scale:1;
-    this.floatText(e.x,e.y-FHS*sc-8,stunned?'CRITIQUE!':pool[Math.floor(Math.random()*pool.length)]);
+    this.floatText(e.x,e.y-(e.boss?BOSS_HEAD:HEAD)-6,stunned?'CRITIQUE!':pool[Math.floor(Math.random()*pool.length)]);
   }
 
   hitHero(dmg){
@@ -1149,137 +1062,21 @@ class GameScene extends Phaser.Scene{
     const h=this.hero;
     h.spr.setPosition(h.x-cam,h.y);h.shadow.setPosition(h.x-cam,h.y+5);
 
-    // Hero frame selection
-    let hf=0;
-    if(h.state==='walk')hf=Math.floor(t/145)%2?2:1;
-    else if(h.state==='atk')hf=h.atkTimer>310?3:h.atkTimer>150?4:5;
-    else if(h.state==='hurt')hf=6;
-    else if(h.state==='ko')hf=7;
+    // Héros : 'heroL' (lettres pré-inversées) quand il regarde à gauche
+    if(h.state==='ko'&&!h.koAt)h.koAt=t;
+    let hf=charFrame(h.state,t,h.koAt);
+    if(h.state==='atk')hf=h.atkTimer>310?0:h.atkTimer>150?6:7;   // élan, impact, fin de geste
     h.spr.setTexture(h.facing===-1?'heroL':'hero',hf);h.spr.setFlipX(h.facing===-1);
     h.spr.setDepth(Math.round(h.y));h.shadow.setDepth(Math.round(h.y)-1);
-
-    // ── STANDALONE BAT — drawn as Phaser Graphics, always fully visible ──
-    this.batGfx.clear();
-    this.batGfx.setDepth(Math.round(h.y)+2);
-    if(h.state!=='ko'){
-      // Phase: 0=wind-up, 1=45° swing, 2=follow-through; rest=-1
-      const phase = h.state==='atk' ? (h.atkTimer>310?0:h.atkTimer>150?1:2) : -1;
-
-      // ── Walk arm bob: bat follows the arm swinging with the walk cycle ──
-      // walk1 frame (hf=1): right arm forward → bat moves forward & up slightly
-      // walk2 frame (hf=2): right arm back    → bat moves back  & down slightly
-      let walkDX = 0, walkDY = 0;
-      if(h.state==='walk'){
-        if(hf===1){ walkDX= 4; walkDY=-1; }   // arm swings forward
-        if(hf===2){ walkDX=-4; walkDY= 2; }   // arm swings back
-      }
-
-      // Hand (pivot) in screen coords — derived from sprite pixel coordinates
-      const handOffX = [24, 26, 28, 24][phase+1];
-      const handOffY = [50, 66, 52, 52][phase+1];
-      const hx = h.x - cam + h.facing * (handOffX + walkDX);
-      const hy = h.y - handOffY + walkDY;
-
-      // Bat angle:
-      //  rest/walk → slightly tilted outward (barrel away from head, ~16°)
-      //  atk phases → sweep from -PI/2 toward horizontal in facing direction
-      const TILT = 0.28; // radians (~16°) outward tilt at rest
-      const ang = phase<0
-        ? -Math.PI/2 + h.facing*TILT
-        : -Math.PI/2 + h.facing*(phase*Math.PI/4);
-      const BAT = 54; // bat length in screen pixels
-      const cx = Math.cos(ang), cy2 = Math.sin(ang);
-      const bx = hx + cx*BAT, by = hy + cy2*BAT; // barrel tip
-      // Grip end is behind the hand (short knob below hand)
-      const gx = hx - cx*10, gy = hy - cy2*10;
-
-      // ── BAT: single smooth tapered shape via marching circles ──────────────
-      // Technique: draw overlapping circles along the bat axis with linearly
-      // increasing radius from handle (thin) to barrel (wide).
-      // This creates ONE seamless object — no separate ball or stick visible.
-      //
-      // Anatomy:  gx,gy = knob end  |  hx,hy = hand/grip  |  bx,by = barrel tip
-      //           radius: 2.5 (knob) → 2 (grip) → 8 (barrel)
-      //           colour: dark grip → maple wood → wood highlight stripe
-
-      const STEPS = 28;
-      const perpX = -cy2, perpY = cx;  // perpendicular for highlight offset
-
-      // 1. Drop shadow (offset +2,+3, slightly wider)
-      for(let i=0;i<=STEPS;i++){
-        const t=i/STEPS;
-        const x=gx+(bx-gx)*t+2, y=gy+(by-gy)*t+3;
-        const r=(2+(8-2)*t)*1.15;
-        this.batGfx.fillStyle(0x000000,0.28);
-        this.batGfx.fillCircle(x,y,r);
-      }
-
-      // 2. Main bat body — colour varies: dark grip → maple barrel
-      for(let i=0;i<=STEPS;i++){
-        const t=i/STEPS;
-        const x=gx+(bx-gx)*t, y=gy+(by-gy)*t;
-        // Radius: 2.5 at knob end, tapers to 2 at grip-barrel join (~t=0.2), then grows to 8
-        const r = t<0.18 ? 2.5-t*2 : 2+(8-2)*((t-0.18)/0.82);
-        // Colour zones
-        const col = t<0.02 ? 0x3C2010   // end knob (dark)
-                  : t<0.22 ? 0x2A1408   // grip tape (very dark)
-                  : t<0.30 ? 0x5A3218   // grip-to-barrel transition
-                  : t<0.90 ? 0x9A6E3C   // maple barrel
-                  :          0xA07848;  // barrel tip (slightly lighter)
-        this.batGfx.fillStyle(col,1);
-        this.batGfx.fillCircle(x,y,r);
-      }
-
-      // 3. Highlight stripe — offset perpendicular, narrower, bright maple
-      for(let i=0;i<=STEPS;i++){
-        const t=i/STEPS;
-        if(t<0.22) continue;  // no highlight on grip
-        const x=gx+(bx-gx)*t + perpX*1.8, y=gy+(by-gy)*t + perpY*1.8;
-        const r=(2+(8-2)*((t-0.18)/0.82))*0.38;
-        this.batGfx.fillStyle(0xF0D8A0, t<0.35?0.4:0.75);
-        this.batGfx.fillCircle(x,y,r);
-      }
-
-      // 4. Grip tape wraps (2 dark rings on the grip section)
-      [0.09, 0.16].forEach(tp=>{
-        const wx=gx+(bx-gx)*tp, wy=gy+(by-gy)*tp;
-        this.batGfx.fillStyle(0x100804,1);
-        this.batGfx.fillCircle(wx,wy,3.5);
-        this.batGfx.fillStyle(0x1E1008,1);
-        this.batGfx.fillCircle(wx+perpX*0.8,wy+perpY*0.8,1.5);
-      });
-
-      // 5. Motion trail on phase 1 — ghost of previous (vertical) position
-      if(phase===1){
-        for(let i=0;i<=12;i++){
-          const t=i/12;
-          const a0=-Math.PI/2;
-          const x0=hx+Math.cos(a0)*(BAT*t), y0=hy+Math.sin(a0)*(BAT*t);
-          const r=1+(5-1)*t;
-          this.batGfx.fillStyle(0xD4A96A,0.12*(1-t*0.5));
-          this.batGfx.fillCircle(x0,y0,r);
-        }
-      }
-
-      // 6. Impact sparks at barrel tip on phase 2
-      if(phase===2){
-        [[0,-9],[h.facing*8,-3],[h.facing*10,5],[h.facing*4,11],[-h.facing*3,-7]].forEach(([dx,dy],i)=>{
-          this.batGfx.fillStyle([0xFFEE88,0xFFFF44,0xF0D060,0xFFBB22,0xFFCC55][i],1);
-          this.batGfx.fillCircle(bx+dx,by+dy,3+i%2*1.5);
-        });
-      }
-    }
 
     // Enemies
     this.enemies.forEach(e=>{
       const sx=e.x-cam;
       e.spr.setPosition(sx,e.y);e.shadow.setPosition(sx,e.y+5);
-      e.hpBg.setPosition(sx,e.y-FHS-6);e.hpFill.setPosition(sx,e.y-FHS-6);
-      let ef=0;
-      if(e.state==='walk')ef=Math.floor(t/145)%2?2:1;
-      else if(e.state==='atk')ef=3;
-      else if(e.state==='hurt')ef=4;
-      else if(e.state==='ko')ef=5;
+      e.hpBg.setPosition(sx,e.y-HEAD);e.hpFill.setPosition(sx,e.y-HEAD);
+      if(e.state==='ko'&&!e.koAt)e.koAt=t;
+      let ef=charFrame(e.state,t,e.koAt);
+      if(e.state==='atk')ef=e.atkTimer>140?6:7;                    // poing armé puis coup
       e.spr.setFrame(ef);e.spr.setFlipX(e.facing===-1);
       e.spr.setDepth(Math.round(e.y));e.shadow.setDepth(Math.round(e.y)-1);
       if(e.boss&&e.state!=='ko'){
@@ -1288,7 +1085,7 @@ class GameScene extends Phaser.Scene{
         else if(e.bState==='stun')e.spr.setTint(0xFFE080);
         else if(e.phase2)e.spr.setTint(0xFFB0B0);
         else e.spr.clearTint();
-        if(e.alertTxt)e.alertTxt.setPosition(sx,e.y-FHS*BOSS.scale-16+Math.sin(t/60)*3);
+        if(e.alertTxt)e.alertTxt.setPosition(sx,e.y-BOSS_HEAD-14+Math.sin(t/60)*3);
       }
       e.hpBg.setDepth(500);e.hpFill.setDepth(501);
       // Barre de vie masquée sur les K.O. (et sur le boss, qui a sa grande barre)
