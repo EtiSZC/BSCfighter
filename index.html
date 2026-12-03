@@ -44,13 +44,19 @@
   const mlink=document.createElement('link');mlink.rel='manifest';
   mlink.href=URL.createObjectURL(blob);document.head.appendChild(mlink);
 })();
-// Register service worker for offline support
-
-// Register external Service Worker (works on GitHub Pages / Netlify)
+// Service Worker (hors ligne + mises à jour automatiques)
+// Si une ancienne version contrôlait la page, on recharge une fois quand la
+// nouvelle prend la main, pour que le joueur voie tout de suite la mise à jour.
 if('serviceWorker' in navigator){
+  const hadController=!!navigator.serviceWorker.controller;
+  let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(!hadController||reloaded)return;
+    reloaded=true;location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
-      .then(r => console.log('SW registered'))
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+      .then(r => r.update())
       .catch(e => console.log('SW failed', e));
   });
 }
@@ -65,8 +71,54 @@ const GW=800,GH=450,SC=2,FW=42,FH=54,FWS=FW*SC,FHS=FH*SC,WORLD_W=3000,FLR_TOP=31
 const LEVELS=[
   {name:'RUELLE',  ehp:70, edmg:8, espd:55,ai:'coord',waves:2},
   {name:'LE PUB',  ehp:90, edmg:12,espd:65,ai:'aggro',waves:2},
-  {name:'LE STADE',ehp:120,edmg:16,espd:72,ai:'hard', waves:3},
+  {name:'LE STADE',ehp:120,edmg:16,espd:72,ai:'hard', waves:3,boss:true},
 ];
+// Boss de fin : Trevor
+const BOSS={hp:420,dmg:18,chargeDmg:26,spd:58,spd2:78,scale:1.35};
+
+/* ─── SONS (Web Audio, générés à la volée, aucun fichier) ─── */
+const SFX=(()=>{
+  let ctx=null,master=null,noiseBuf=null;
+  function unlock(){
+    if(!ctx){
+      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+      ctx=new AC();master=ctx.createGain();master.gain.value=0.5;master.connect(ctx.destination);
+      noiseBuf=ctx.createBuffer(1,ctx.sampleRate*0.6|0,ctx.sampleRate);
+      const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    }
+    if(ctx.state==='suspended')ctx.resume();
+  }
+  function tone(type,f0,f1,dur,vol,delay=0){
+    if(!ctx)return;
+    const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),t+dur);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.02);
+  }
+  function noise(dur,vol,ftype,f0,f1,delay=0){
+    if(!ctx)return;
+    const t=ctx.currentTime+delay,s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+    s.buffer=noiseBuf;f.type=ftype;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+dur+0.02);
+  }
+  return{
+    unlock,
+    start(){tone('square',440,880,0.15,0.2);},
+    swing(){noise(0.14,0.25,'bandpass',600,2400);},
+    hit(){noise(0.09,0.6,'lowpass',2500,400);tone('square',180,60,0.1,0.35);},
+    ko(){noise(0.25,0.6,'lowpass',1500,150);tone('sine',120,40,0.35,0.6);},
+    hurt(){tone('square',300,90,0.18,0.3);noise(0.08,0.4,'highpass',1200,800);},
+    enemySwing(){noise(0.1,0.15,'bandpass',400,1200);},
+    alert(){tone('square',880,880,0.08,0.2);tone('square',880,880,0.08,0.2,0.12);},
+    charge(){noise(0.5,0.35,'bandpass',300,1500);},
+    roar(){tone('sawtooth',90,55,0.9,0.4);tone('sawtooth',94,50,0.9,0.3);noise(0.8,0.25,'lowpass',600,200);},
+    win(){[523,659,784,1047].forEach((f,i)=>tone('square',f,f,0.16,0.18,i*0.13));},
+    lose(){[392,330,262,196].forEach((f,i)=>tone('triangle',f,f*0.97,0.28,0.3,i*0.22));},
+  };
+})();
+// Les navigateurs n'autorisent le son qu'après une action du joueur
+['pointerdown','touchstart','keydown'].forEach(ev=>window.addEventListener(ev,()=>SFX.unlock(),{passive:true}));
 
 // pixel helper
 function px(g,c,ox,x,y,w,h){g.fillStyle(c);g.fillRect(ox+x*SC,y*SC,w*SC,h*SC);}
@@ -139,13 +191,16 @@ function drawHoodie(g,ox){
 }
 
 /* ─── TORSO: BOMBER KAKI ─── */
-function drawBomber(g,ox){
-  px(g,0x1C1C0C,ox,4,15,34,15);px(g,0x50582E,ox,5,16,32,13);px(g,0x686E3E,ox,6,16,30,5);px(g,0x383E20,ox,5,22,32,7);
-  px(g,0x2A2E18,ox,13,14,16,4);px(g,0x1C2010,ox,13,14,16,1);px(g,0x3E4224,ox,15,15,12,2);
-  px(g,0x1E2210,ox,18,15,4,11);px(g,0x686E3E,ox,19,15,2,11);px(g,0x9EA068,ox,19,15,1,10);
-  px(g,0x383E20,ox,6,18,8,6);px(g,0x282C18,ox,6,18,8,1);
-  px(g,0x383E20,ox,28,18,8,6);px(g,0x282C18,ox,28,18,8,1);
-  px(g,0x383E20,ox,5,16,8,4);px(g,0x383E20,ox,29,16,8,4);
+// Palettes de blouson : kaki pour les sbires, noir doublé orange pour Trevor
+const PAL_KAKI  ={o:0x1C1C0C,b:0x50582E,h:0x686E3E,s:0x383E20,c1:0x2A2E18,c2:0x1C2010,c3:0x3E4224,z1:0x1E2210,z2:0x686E3E,z3:0x9EA068,p:0x282C18};
+const PAL_TREVOR={o:0x050505,b:0x1C1C22,h:0x2C2C34,s:0x101014,c1:0xC85A00,c2:0x7A3400,c3:0xFF7A1A,z1:0x0A0A0A,z2:0xFF7A1A,z3:0xFFC080,p:0x0A0A0E};
+function drawBomber(g,ox,P=PAL_KAKI){
+  px(g,P.o,ox,4,15,34,15);px(g,P.b,ox,5,16,32,13);px(g,P.h,ox,6,16,30,5);px(g,P.s,ox,5,22,32,7);
+  px(g,P.c1,ox,13,14,16,4);px(g,P.c2,ox,13,14,16,1);px(g,P.c3,ox,15,15,12,2);
+  px(g,P.z1,ox,18,15,4,11);px(g,P.z2,ox,19,15,2,11);px(g,P.z3,ox,19,15,1,10);
+  px(g,P.s,ox,6,18,8,6);px(g,P.p,ox,6,18,8,1);
+  px(g,P.s,ox,28,18,8,6);px(g,P.p,ox,28,18,8,1);
+  px(g,P.s,ox,5,16,8,4);px(g,P.s,ox,29,16,8,4);
 }
 
 /* ─── LEGS ─── */
@@ -331,8 +386,8 @@ function drawSwing(g,ox,state){
 
 
 /* ─── ENEMY ARMS ─── */
-function drawEnemyArms(g,ox,state,hasSkin){
-  const a1=0x50582E,a2=0x686E3E,a3=0x1C1C0C,hc=hasSkin?0xE09060:0x242424,brs=0xCCAA00,bhl=0xFFDD22;
+function drawEnemyArms(g,ox,state,hasSkin,P=PAL_KAKI){
+  const a1=P.b,a2=P.h,a3=P.o,hc=hasSkin?0xE09060:0x242424,brs=0xCCAA00,bhl=0xFFDD22;
   const L=(lx,ly)=>{px(g,a3,ox,lx-1,ly-1,7,15);px(g,a1,ox,lx,ly,6,13);px(g,a2,ox,lx+1,ly,4,5);px(g,hc,ox,lx+1,ly+13,4,5);px(g,brs,ox,lx+1,ly+13,4,4);px(g,bhl,ox,lx+1,ly+13,2,1);};
   const R=(rx,ry)=>{px(g,a3,ox,rx-1,ry-1,7,15);px(g,a1,ox,rx,ry,6,13);px(g,a2,ox,rx+1,ry,4,5);px(g,hc,ox,rx+1,ry+13,4,5);px(g,brs,ox,rx+1,ry+13,4,4);px(g,bhl,ox,rx+2,ry+13,2,1);};
   if(state==='idle'){L(2,16);R(32,16);}
@@ -377,7 +432,7 @@ function drawBat(g,ox,state){
 
 
 /* ─── KO POSE ─── */
-function drawKO(g,ox,type){
+function drawKO(g,ox,type,P=PAL_KAKI){
   const isHero=type==='hero',isHood=type==='hood';
   // Legs
   px(g,0x060E20,ox,6,30,30,18);px(g,0x1C3058,ox,7,31,12,16);px(g,0x2A4272,ox,8,31,8,7);
@@ -390,7 +445,7 @@ function drawKO(g,ox,type){
     px(g,0x04040C,ox,4,15,34,16);px(g,0x0E0E1A,ox,5,16,32,14);px(g,0x1C1C28,ox,6,16,30,5);px(g,0x060610,ox,5,22,32,8);
     px(g,0xEEEEFF,ox,6,20,2,6);px(g,0xEEEEFF,ox,8,20,3,1);px(g,0xEEEEFF,ox,8,23,3,1);px(g,0xEEEEFF,ox,8,25,3,1);
   }else{
-    px(g,0x1C1C0C,ox,4,15,34,16);px(g,0x50582E,ox,5,16,32,14);px(g,0x686E3E,ox,6,16,30,5);px(g,0x383E20,ox,5,22,32,8);
+    px(g,P.o,ox,4,15,34,16);px(g,P.b,ox,5,16,32,14);px(g,P.h,ox,6,16,30,5);px(g,P.s,ox,5,22,32,8);
   }
   // Head on side
   if(isHero||type==='skin'){
@@ -401,8 +456,8 @@ function drawKO(g,ox,type){
     px(g,0x0E1C08,ox,26,9,5,2);
   }
   // Arm flopped
-  const ac=isHero?0x0E0E1A:0x50582E;
-  px(g,isHero?0x04040C:0x1C1C0C,ox,22,22,7,14);px(g,ac,ox,23,23,6,13);
+  const ac=isHero?0x0E0E1A:P.b;
+  px(g,isHero?0x04040C:P.o,ox,22,22,7,14);px(g,ac,ox,23,23,6,13);
   const hn=isHero?0xE09060:(type==='skin'?0xE09060:0x242424);
   px(g,hn,ox,23,34,4,5);
   if(!isHero)px(g,0xCCAA00,ox,23,34,4,4);
@@ -811,13 +866,13 @@ function buildHeroTex(scene){
   const t=scene.textures.get('hero');for(let i=0;i<NF;i++)t.add(i,0,i*FWS,0,FWS,FHS);
 }
 
-function buildEnemyTex(scene,key,hasSkin){
+function buildEnemyTex(scene,key,hasSkin,P=PAL_KAKI){
   const NF=6,g=scene.make.graphics({add:false});
   ['idle','walk1','walk2','atk','hurt','ko'].forEach((st,fi)=>{
     const ox=fi*FWS;
-    if(st==='ko'){drawKO(g,ox,hasSkin?'skin':'hood');return;}
+    if(st==='ko'){drawKO(g,ox,hasSkin?'skin':'hood',P);return;}
     hasSkin?drawHeadSkin(g,ox,st==='hurt'):drawHeadHood(g,ox);
-    drawBomber(g,ox);drawEnemyArms(g,ox,st,hasSkin);
+    drawBomber(g,ox,P);drawEnemyArms(g,ox,st,hasSkin,P);
     const lp=st==='walk1'?'walk1':st==='walk2'?'walk2':st==='hurt'?'hurt':'idle';
     drawLegs(g,ox,lp);drawBoots(g,ox,lp);
   });
@@ -830,6 +885,7 @@ class BootScene extends Phaser.Scene{
   constructor(){super('Boot');}
   create(){
     buildHeroTex(this);buildEnemyTex(this,'eskin',true);buildEnemyTex(this,'ehood',false);
+    buildEnemyTex(this,'trevor',true,PAL_TREVOR);
     buildBgTex(this,0);buildBgTex(this,1);buildBgTex(this,2);
     this.scene.start('Menu');
   }
@@ -847,7 +903,7 @@ class MenuScene extends Phaser.Scene{
     const b=this.add.text(GW/2,GH/2+64,'▶  ESPACE / TOUCHE POUR DÉMARRER  ◀',{fontFamily:'monospace',fontSize:13,color:'#FFD700'}).setOrigin(0.5);
     this.tweens.add({targets:b,alpha:0.1,duration:520,yoyo:true,repeat:-1});
     this.add.text(GW/2,GH-16,'Flèches/WASD : mouvement   Z / ESPACE : frappe   X : esquive',{fontFamily:'monospace',fontSize:10,color:'#505060'}).setOrigin(0.5);
-    const go=()=>{if(!this._g){this._g=true;this.scene.start('Game',{level:0,heroHp:100});}};
+    const go=()=>{if(!this._g){this._g=true;SFX.unlock();SFX.start();this.scene.start('Game',{level:0,heroHp:100});}};
     this.input.keyboard.once('keydown-SPACE',go);this.input.once('pointerdown',go);
   }
 }
@@ -860,12 +916,15 @@ class GameScene extends Phaser.Scene{
   create(){
     const lvl=this.lvl=LEVELS[this.levelIdx];
     this._dt=0;this._delta=16;this.camX=0;this.gameOver=false;this.levelDone=false;this.enemies=[];
+    this.hitStop=0;this.boss=null;
 
     this.rooms=[
       {tx:80, lx:720, spawned:false},
       {tx:880,lx:1580,spawned:false},
       {tx:1700,lx:2400,spawned:false},
     ].slice(0,lvl.waves);
+    // Salle du boss, au bout du niveau
+    if(lvl.boss)this.rooms.push({tx:2450,lx:WORLD_W-30,spawned:false,boss:true});
 
     this.bgTile   =this.add.tileSprite(0,0,GW,280,'bg'+this.levelIdx).setOrigin(0,0);
     this.floorTile=this.add.tileSprite(0,280,GW,170,'floor'+this.levelIdx).setOrigin(0,0);
@@ -915,7 +974,8 @@ class GameScene extends Phaser.Scene{
     const btn=(x,y,w,h,col,lbl,dw,up)=>{
       const r=this.add.rectangle(x,y,w,h,col,al).setInteractive().setDepth(300).setScrollFactor(0);
       this.add.text(x,y,lbl,{fontFamily:'monospace',fontSize:26,color:'#FFFFFF'}).setOrigin(0.5).setDepth(301).setScrollFactor(0);
-      r.on('pointerdown',dw).on('pointerup',up).on('pointerout',up);
+      // pointerover + isDown : on peut glisser le doigt d'une flèche à l'autre
+      r.on('pointerdown',dw).on('pointerover',p=>{if(p.isDown)dw();}).on('pointerup',up).on('pointerout',up);
     };
     btn(dpX-SZ, dpY,    SZ,SZ, 0x1A2B33,'◀', ()=>ti.left=true,  ()=>ti.left=false);
     btn(dpX+SZ, dpY,    SZ,SZ, 0x1A2B33,'▶', ()=>ti.right=true, ()=>ti.right=false);
@@ -935,22 +995,145 @@ class GameScene extends Phaser.Scene{
     db.on('pointerdown',()=>ti.dodgeNow=true);
   }
 
+  addEnemy(x,y,type,ri,personality,i){
+    const lvl=this.lvl;
+    const e={x,y,hp:lvl.ehp,maxHp:lvl.ehp,state:'idle',facing:-1,
+      atkCooldown:1000+i*450+Math.random()*600,atkTimer:0,type,room:ri,
+      personality,moveTimer:Phaser.Math.Between(0,3000),
+      waitTimer:personality==='rush'?2200+Math.random()*1000:0};
+    e.shadow=this.add.ellipse(0,0,38,11,0x000000,0.32).setDepth(1);
+    e.spr=this.add.sprite(0,0,e.type,0).setOrigin(0.5,1);
+    e.hpBg  =this.add.rectangle(0,0,38,4,0x220000).setOrigin(0.5,0.5).setDepth(500);
+    e.hpFill=this.add.rectangle(0,0,38,4,0xFF2200).setOrigin(0.5,0.5).setDepth(501);
+    this.enemies.push(e);
+    return e;
+  }
+
   spawnRoom(ri){
-    const lvl=this.lvl,base=this.rooms[ri].tx+360;
+    if(this.rooms[ri].boss){this.spawnBoss(ri);return;}
+    const base=this.rooms[ri].tx+360;
     const positions=[[base,FLR_MID-25],[base+140,FLR_MID+28],[base+70,FLR_MID-10]];
     const types=['eskin','ehood','ehood'];
     const personalities=['direct','flanker','rush'];
-    positions.forEach((p,i)=>{
-      const e={x:p[0],y:p[1],hp:lvl.ehp,maxHp:lvl.ehp,state:'idle',facing:-1,
-        atkCooldown:1000+i*450+Math.random()*600,atkTimer:0,type:types[i],room:ri,
-        personality:personalities[i],moveTimer:Phaser.Math.Between(0,3000),
-        waitTimer:personalities[i]==='rush'?2200+Math.random()*1000:0};
-      e.shadow=this.add.ellipse(0,0,38,11,0x000000,0.32).setDepth(1);
-      e.spr=this.add.sprite(0,0,e.type,0).setOrigin(0.5,1);
-      e.hpBg  =this.add.rectangle(0,0,38,4,0x220000).setOrigin(0.5,0.5).setDepth(500);
-      e.hpFill=this.add.rectangle(0,0,38,4,0xFF2200).setOrigin(0.5,0.5).setDepth(501);
-      this.enemies.push(e);
-    });
+    positions.forEach((p,i)=>this.addEnemy(p[0],p[1],types[i],ri,personalities[i],i));
+    this.refreshEnemyBar();
+  }
+
+  /* ─── BOSS : TREVOR ─── */
+  spawnBoss(ri){
+    const e=this.addEnemy(2860,FLR_MID,'trevor',ri,'boss',0);
+    e.boss=true;e.hp=e.maxHp=BOSS.hp;
+    e.spr.setScale(BOSS.scale);e.shadow.setScale(1.4);
+    e.hpBg.setVisible(false);e.hpFill.setVisible(false);
+    e.bState='intro';e.bTimer=1600;e.chargeCd=2500;e.atkCooldown=1200;e.phase2=false;
+    this.boss=e;
+
+    // Grande barre de vie du boss, sous le nom du niveau
+    const bw=320,bx=GW/2-bw/2,by=50;
+    this.add.text(GW/2,by-14,'TREVOR',{fontFamily:'monospace',fontSize:12,color:'#FF7A1A',stroke:'#000',strokeThickness:3}).setOrigin(0.5,0).setDepth(200).setScrollFactor(0);
+    this.add.rectangle(bx-2,by,bw+4,14,0x000000,0.8).setOrigin(0,0).setDepth(200).setScrollFactor(0);
+    this.add.rectangle(bx,by+2,bw,10,0x2A1000).setOrigin(0,0).setDepth(201).setScrollFactor(0);
+    this.bossBar=this.add.rectangle(bx,by+2,bw,10,0xFF7A1A).setOrigin(0,0).setDepth(202).setScrollFactor(0);
+
+    SFX.roar();this.cameras.main.shake(450,0.01);
+    this.banner('TREVOR DÉBARQUE !','#FF7A1A');
+    this.time.delayedCall(1300,()=>{if(!this.gameOver)this.banner('ESQUIVE SA CHARGE (X) !','#99BBFF',18);});
+    this.refreshEnemyBar();
+  }
+
+  banner(msg,color,size=34){
+    const t=this.add.text(GW/2,GH/2-60,msg,{fontFamily:'monospace',fontSize:size,color,stroke:'#000',strokeThickness:6}).setOrigin(0.5).setDepth(900).setScrollFactor(0).setScale(0.6);
+    this.tweens.add({targets:t,scale:1,duration:220,ease:'Back.Out'});
+    this.tweens.add({targets:t,alpha:0,delay:1100,duration:400,onComplete:()=>t.destroy()});
+  }
+
+  floatText(x,y,msg,color='#FFF',stroke='#CC0000'){
+    const t=this.add.text(x-this.camX,y,msg,{fontFamily:'monospace',fontSize:16,color,stroke,strokeThickness:3}).setOrigin(0.5).setDepth(600);
+    this.tweens.add({targets:t,y:t.y-50,alpha:0,duration:620,ease:'Power2',onComplete:()=>t.destroy()});
+  }
+
+  updateBoss(e){
+    const h=this.hero,dt=this._dt,delta=this._delta,room=this.rooms[e.room];
+    const minX=this.camX+40,maxX=room.lx;
+    const dx=h.x-e.x,dy=h.y-e.y,dist=Math.hypot(dx,dy);
+    e.atkCooldown-=delta;e.chargeCd-=delta;
+
+    // Phase 2 à mi-vie : plus rapide, et appelle deux sbires en renfort
+    if(!e.phase2&&e.hp<=e.maxHp/2&&e.bState!=='intro'){
+      e.phase2=true;SFX.roar();this.cameras.main.shake(350,0.009);
+      this.banner("TREVOR S'ÉNERVE !",'#FF3300');
+      const y1=Phaser.Math.Between(FLR_TOP+30,FLR_BOT-10),y2=Phaser.Math.Between(FLR_TOP+30,FLR_BOT-10);
+      this.addEnemy(this.camX-30,y1,'ehood',e.room,'flanker',0);
+      this.addEnemy(maxX,y2,'ehood',e.room,'direct',1);
+      this.refreshEnemyBar();
+    }
+
+    if(e.bState==='intro'){
+      e.bTimer-=delta;e.state='idle';e.facing=dx>0?1:-1;
+      if(e.bTimer<=0)e.bState='chase';
+
+    }else if(e.bState==='tele'){
+      // Il se prépare à charger : clignote en rouge, s'aligne sur le joueur
+      e.bTimer-=delta;e.state='idle';
+      e.y+=Math.sign(dy)*Math.min(Math.abs(dy),45*dt);
+      if(e.bTimer<=0){
+        e.bState='charge';e.chargeDist=0;e.chargeHit=false;SFX.charge();
+        if(e.alertTxt){e.alertTxt.destroy();e.alertTxt=null;}
+      }
+
+    }else if(e.bState==='charge'){
+      const v=(e.phase2?540:450)*dt;
+      e.x+=e.chargeDir*v;e.chargeDist+=v;e.state='walk';
+      if(!e.chargeHit&&Math.abs(h.x-e.x)<55&&Math.abs(h.y-e.y)<46&&h.invulnTimer<=0&&h.state!=='ko'){
+        e.chargeHit=true;this.hitHero(BOSS.chargeDmg);
+        h.x=Phaser.Math.Clamp(h.x+e.chargeDir*60,this.camX+28,this.getLockX());
+      }
+      if(e.x<=minX||e.x>=maxX||e.chargeDist>=560){
+        e.chargeCd=e.phase2?Phaser.Math.Between(2600,3600):Phaser.Math.Between(3800,5200);
+        if(e.chargeHit){e.bState='chase';e.atkCooldown=700;}
+        else{
+          // Charge ratée : il est sonné et prend plus de dégâts
+          e.bState='stun';e.bTimer=1400;SFX.hit();this.cameras.main.shake(150,0.006);
+          this.floatText(e.x,e.y-FHS*BOSS.scale-10,'SONNÉ !','#FFE080','#000');
+        }
+      }
+
+    }else if(e.bState==='stun'){
+      e.bTimer-=delta;e.state='hurt';
+      if(e.bTimer<=0){e.bState='chase';e.state='idle';}
+
+    }else if(e.bState==='punch'){
+      e.atkTimer-=delta;e.state='atk';
+      if(e.atkTimer<=0){
+        e.state='idle';e.bState='chase';
+        if(Math.abs(dx)<100&&Math.abs(dy)<60&&Math.sign(dx)===e.facing)this.hitHero(BOSS.dmg);
+      }
+
+    }else{ // chase
+      e.facing=dx>0?1:-1;
+      if(e.chargeCd<=0&&Math.abs(dx)>170){
+        e.bState='tele';e.bTimer=e.phase2?500:750;e.chargeDir=e.facing;e.state='idle';SFX.alert();
+        e.alertTxt=this.add.text(0,0,'!',{fontFamily:'monospace',fontSize:30,color:'#FF2200',stroke:'#000',strokeThickness:5}).setOrigin(0.5).setDepth(700);
+      }else if(dist<85&&e.atkCooldown<=0){
+        e.bState='punch';e.state='atk';e.atkTimer=e.phase2?320:400;
+        e.atkCooldown=e.phase2?Phaser.Math.Between(800,1300):Phaser.Math.Between(1100,1700);
+        SFX.enemySwing();
+      }else if(dist>75){
+        const spd=e.phase2?BOSS.spd2:BOSS.spd,ang=Math.atan2(dy,dx);
+        e.x+=Math.cos(ang)*spd*dt;e.y+=Math.sin(ang)*spd*dt;e.state='walk';
+      }else e.state='idle';
+    }
+    e.x=Phaser.Math.Clamp(e.x,minX,maxX);
+    e.y=Phaser.Math.Clamp(e.y,FLR_TOP+20,FLR_BOT);
+  }
+
+  bossDown(e){
+    this.bossBar.scaleX=0;
+    if(e.alertTxt){e.alertTxt.destroy();e.alertTxt=null;}
+    SFX.ko();SFX.roar();this.cameras.main.shake(600,0.014);
+    this.banner('TREVOR EST À TERRE !','#FFD700');
+    // Sans leur chef, les sbires restants s'effondrent
+    this.enemies.forEach(o=>{if(o!==e&&o.state!=='ko'){o.hp=0;o.state='ko';o.hpFill.scaleX=0;}});
     this.refreshEnemyBar();
   }
 
@@ -962,6 +1145,8 @@ class GameScene extends Phaser.Scene{
 
   update(time,delta){
     if(this.gameOver||this.levelDone)return;
+    // Mini-pause à l'impact : tout se fige quelques ms, l'affichage continue
+    if(this.hitStop>0){this.hitStop-=delta;this.renderAll();return;}
     this._dt=delta/1000;this._delta=delta;
     this.updateHero();this.updateEnemies();
     this.checkRoomTriggers();this.checkRoomClear();
@@ -998,7 +1183,7 @@ class GameScene extends Phaser.Scene{
       h.dodgeVx=(right?1:left?-1:h.facing)*310;return;
     }
     if(atk&&h.atkCooldown<=0){
-      h.state='atk';h.atkTimer=460;h.atkCooldown=570;h.atkHit=false;return;
+      h.state='atk';h.atkTimer=460;h.atkCooldown=570;h.atkHit=false;SFX.swing();return;
     }
     let vx=0,vy=0;
     if(left){vx=-135;h.facing=-1;}if(right){vx=135;h.facing=1;}
@@ -1028,15 +1213,30 @@ class GameScene extends Phaser.Scene{
   }
 
   hitEnemy(e,dmg){
+    const stunned=e.boss&&e.bState==='stun';
+    if(e.boss&&e.bState==='intro')return;      // Trevor est intouchable pendant son entrée
+    if(stunned)dmg=Math.round(dmg*1.6);        // boss sonné : dégâts bonus
     e.hp=Math.max(0,e.hp-dmg);
-    if(e.hp===0)e.state='ko';
-    else{e.state='hurt';this.time.delayedCall(300,()=>{if(e.state==='hurt')e.state='idle';});}
-    e.x+=Math.sign(e.x-this.hero.x||this.hero.facing)*50;
+    const ko=e.hp===0;
+    if(ko)e.state='ko';
+    else if(!e.boss){e.state='hurt';this.time.delayedCall(300,()=>{if(e.state==='hurt')e.state='idle';});}
+    // Recul : Trevor encaisse (presque) sans bouger, et pas du tout en pleine charge
+    const kb=e.boss?(e.bState==='charge'?0:stunned?24:8):50;
+    e.x+=Math.sign(e.x-this.hero.x||this.hero.facing)*kb;
     e.spr.setTint(0xFFFFFF);this.time.delayedCall(80,()=>e.spr.clearTint());
     e.hpFill.scaleX=e.hp/e.maxHp;this.refreshEnemyBar();
+    if(e.boss)this.bossBar.scaleX=e.hp/e.maxHp;
+
+    // Impact : mini-pause + secousse + son, plus fort sur un K.O.
+    const stop=ko?(e.boss?380:120):(stunned?90:60);
+    this.hitStop=Math.max(this.hitStop,stop);
+    if(ko){SFX.ko();this.cameras.main.shake(160,0.008);}
+    else{SFX.hit();this.cameras.main.shake(90,stunned?0.006:0.004);}
+    if(ko&&e.boss)this.bossDown(e);
+
     const pool=['POW!','BAM!','CRACK!','SMASH!','K.O!'];
-    const t=this.add.text(e.x-this.camX,e.y-FHS-8,pool[Math.floor(Math.random()*pool.length)],{fontFamily:'monospace',fontSize:16,color:'#FFF',stroke:'#CC0000',strokeThickness:3}).setOrigin(0.5).setDepth(600);
-    this.tweens.add({targets:t,y:t.y-50,alpha:0,duration:620,ease:'Power2',onComplete:()=>t.destroy()});
+    const sc=e.boss?BOSS.scale:1;
+    this.floatText(e.x,e.y-FHS*sc-8,stunned?'CRITIQUE!':pool[Math.floor(Math.random()*pool.length)]);
   }
 
   hitHero(dmg){
@@ -1045,6 +1245,7 @@ class GameScene extends Phaser.Scene{
     h.hp=Math.max(0,h.hp-dmg);h.invulnTimer=720;
     this.heroHpBar.scaleX=h.hp/100;
     this.cameras.main.shake(170,0.007);
+    SFX.hurt();this.hitStop=Math.max(this.hitStop,50);
     if(h.hp===0){h.state='ko';this.time.delayedCall(1400,()=>this.doGameOver());}
     else{h.state='hurt';h.spr.setTint(0xFF3333);this.time.delayedCall(230,()=>h.spr.clearTint());}
   }
@@ -1053,7 +1254,9 @@ class GameScene extends Phaser.Scene{
     const h=this.hero,lvl=this.lvl,dt=this._dt,delta=this._delta;
     const atkCount=this.enemies.filter(e=>e.state==='atk').length;
     this.enemies.forEach((e,idx)=>{
-      if(e.state==='ko'||e.state==='hurt')return;
+      if(e.state==='ko')return;
+      if(e.boss){this.updateBoss(e);return;}
+      if(e.state==='hurt')return;
       e.atkCooldown-=delta;if(e.moveTimer>0)e.moveTimer-=delta;
       if(e.personality==='rush'&&e.waitTimer>0){e.waitTimer-=delta;e.state='idle';return;}
       if(e.state==='atk'){
@@ -1071,7 +1274,7 @@ class GameScene extends Phaser.Scene{
       if(lvl.ai==='aggro'&&h.state==='atk'&&dist<120&&Math.random()<0.007){e.x-=e.facing*60;return;}
       const maxAtk=lvl.ai==='coord'?2:3,canAtk=e.atkCooldown<=0&&atkCount<maxAtk;
       if(dist<70&&canAtk){
-        e.state='atk';
+        e.state='atk';SFX.enemySwing();
         e.atkTimer=lvl.ai==='hard'?300:lvl.ai==='aggro'?330:370;
         e.atkCooldown=Phaser.Math.Between(lvl.ai==='hard'?800:1100,2000);
       }else if(dist>70){
@@ -1104,6 +1307,7 @@ class GameScene extends Phaser.Scene{
 
   doLevelComplete(){
     const last=this.levelIdx>=LEVELS.length-1;
+    SFX.win();
     this.add.rectangle(GW/2,GH/2,GW,GH,0x000000,0.72).setScrollFactor(0).setDepth(1000);
     this.add.text(GW/2,GH/2-36,last?'VICTOIRE !':'NIVEAU SUIVANT !',{fontFamily:'monospace',fontSize:last?54:38,color:last?'#FFD700':'#00FF88',stroke:'#000',strokeThickness:7}).setOrigin(0.5).setScrollFactor(0).setDepth(1001);
     if(last){
@@ -1117,6 +1321,7 @@ class GameScene extends Phaser.Scene{
 
   doGameOver(){
     this.gameOver=true;
+    SFX.lose();
     this.add.rectangle(GW/2,GH/2,GW,GH,0x000000,0.74).setScrollFactor(0).setDepth(1000);
     this.add.text(GW/2,GH/2-40,'GAME OVER',{fontFamily:'monospace',fontSize:58,color:'#FF2200',stroke:'#000',strokeThickness:8}).setOrigin(0.5).setScrollFactor(0).setDepth(1001);
     this.add.text(GW/2,GH/2+30,'[ ESPACE ou TOUCHE pour recommencer ]',{fontFamily:'monospace',fontSize:13,color:'#CCC'}).setOrigin(0.5).setScrollFactor(0).setDepth(1001);
@@ -1269,6 +1474,14 @@ class GameScene extends Phaser.Scene{
       else if(e.state==='ko')ef=5;
       e.spr.setFrame(ef);e.spr.setFlipX(e.facing===-1);
       e.spr.setDepth(Math.round(e.y));e.shadow.setDepth(Math.round(e.y)-1);
+      if(e.boss&&e.state!=='ko'){
+        // Rouge clignotant = charge imminente, jaune = sonné, teinte rouge en phase 2
+        if(e.bState==='tele')e.spr.setTint(Math.floor(t/80)%2?0xFF3030:0xFFFFFF);
+        else if(e.bState==='stun')e.spr.setTint(0xFFE080);
+        else if(e.phase2)e.spr.setTint(0xFFB0B0);
+        else e.spr.clearTint();
+        if(e.alertTxt)e.alertTxt.setPosition(sx,e.y-FHS*BOSS.scale-16+Math.sin(t/60)*3);
+      }
       e.hpBg.setDepth(500);e.hpFill.setDepth(501);
     });
   }
@@ -1279,6 +1492,8 @@ new Phaser.Game({
   type:Phaser.AUTO,width:GW,height:GH,backgroundColor:'#000000',
   scene:[BootScene,MenuScene,GameScene],
   render:{pixelArt:true,antialias:false,roundPixels:true},
+  // Multitouch : 4 doigts suivis (croix + frappe + esquive en même temps)
+  input:{activePointers:4},
   scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},
 });
 </script>
