@@ -73,9 +73,9 @@ const LEVELS=[
   {name:'LE PUB',  ehp:90, edmg:12,espd:65,ai:'aggro',waves:2},
   {name:'LE STADE',ehp:120,edmg:16,espd:72,ai:'hard', waves:3,boss:true},
 ];
-const APP_VERSION='v7';   // à garder identique à VERSION dans sw.js
-// Boss de fin : Trevor
-const BOSS={hp:320,dmg:12,chargeDmg:18,spd:58,spd2:78};
+const APP_VERSION='v8';   // à garder identique à VERSION dans sw.js
+// Boss de fin : Mega Skin
+const BOSS={hp:320,dmg:8,chargeDmg:12,spd:58,spd2:78};
 
 /* ─── SONS (Web Audio, générés à la volée, aucun fichier) ─── */
 const SFX=(()=>{
@@ -241,7 +241,7 @@ function headHood(s,x,y,shut){
   s.R('#34303c',x+11,y+10,3,1);s.P('#4a1812',[[x+9,y+12],[x+14,y+12],[x+13,y+14],[x+10,y+14]]);
   for(let i=0;i<5;i++)s.R('#2e2a36',x+5+i*2,y+15);
 }
-function headTrevor(s,x,y,shut){
+function headMegaSkin(s,x,y,shut){
   const K=SKIN3;skull(s,x,y,K);eyes(s,x,y,'#101010',K,shut);
   s.R(K.d,x+6,y+5,9,1);
   s.R('#f8d0b8',x+9,y+2,1,3);s.R('#f8d0b8',x+10,y+4,1,2);s.R('#f8d0b8',x+11,y+8);s.R('#f0b8a0',x+9,y+9,1,2);
@@ -341,8 +341,8 @@ function drawThug(hood,{legsPose=STAND,arm='guard',dx=0,dy=0,headDx=0,shut=false
   return s;
 }
 
-/* ── TREVOR : grille 90×78, bomber rouge, sans bijoux ── */
-function drawTrevor({legsPose=STAND,arm='guard',dx=0,dy=0,headDx=0,shut=false}){
+/* ── MEGA SKIN : grille 90×78, bomber rouge, sans bijoux ── */
+function drawMegaSkin({legsPose=STAND,arm='guard',dx=0,dy=0,headDx=0,shut=false}){
   const s=Sprite(90,78),u=Sprite(90,78),T=ROUGE,K=SKIN3;
   legs(s,{x:25,hip:51,ground:76,legW:12},JEAN_T,legsPose);
   u.P(T.s,[[51,24],[60,27],[65,41],[58,44],[50,34]]);
@@ -357,7 +357,7 @@ function drawTrevor({legsPose=STAND,arm='guard',dx=0,dy=0,headDx=0,shut=false}){
   u.P('#e87820',[[28,22],[36,20],[35,24],[30,26]]);u.P('#e87820',[[47,20],[54,23],[50,26],[46,23]]);
   u.R('#2a2428',31,50,19,3);u.R('#a8a49c',40,50,3,3);
   u.R(K.s,36,17,11,5);u.R(K.d,36,20,11,1);
-  headTrevor(u,33+headDx,3,shut);
+  headMegaSkin(u,33+headDx,3,shut);
   const wraps=(x,y)=>{u.P('#d8d0c0',[[x,y],[x+9,y],[x+10,y+7],[x+7,y+9],[x,y+7]]);u.R('#a8a090',x,y+2,9,1);u.R('#a8a090',x+1,y+5,8,1);};
   const tattoo=(x,y)=>[[2,0],[3,1],[4,0],[2,3],[3,4],[5,3],[4,5],[1,2]].forEach(([a,b])=>u.R('#2c4458',x+a,y+b,2,1));
   if(arm==='guard'){
@@ -390,7 +390,7 @@ function rotated(src,deg,px0,py0,W,H,px1,py1){
 /* ─── ASSEMBLAGE DES TEXTURES ─── */
 // FW×FH : taille d'une image ; cx : axe du corps dans le dessin ; ground : ligne du sol
 const HERO_BOX  ={fw:100,fh:66,cx:34,ground:61};
-const TREVOR_BOX={fw:110,fh:82,cx:41,ground:77};
+const MEGA_BOX={fw:110,fh:82,cx:41,ground:77};
 function buildCharTex(scene,key,box,draw,extra){
   const{fw,fh,cx,ground}=box,ox=fw/2-cx;
   const frames=[
@@ -432,7 +432,7 @@ function buildCharacters(scene){
   buildCharTex(scene,'heroL',HERO_BOX,hero(true),droppedBat);
   buildCharTex(scene,'eskin',HERO_BOX,thug(false));
   buildCharTex(scene,'ehood',HERO_BOX,thug(true));
-  buildCharTex(scene,'trevor',TREVOR_BOX,Object.assign(o=>drawTrevor(o),{attack:['windup','punch']}));
+  buildCharTex(scene,'megaskin',MEGA_BOX,Object.assign(o=>drawMegaSkin(o),{attack:['windup','punch']}));
 }
 // Origine verticale : les pieds sur la ligne du sol
 const originY=box=>box.ground/box.fh;
@@ -805,7 +805,7 @@ class GameScene extends Phaser.Scene{
       personality,moveTimer:Phaser.Math.Between(0,3000),
       waitTimer:personality==='rush'?2200+Math.random()*1000:0};
     e.shadow=this.add.ellipse(0,0,38,11,0x000000,0.32).setDepth(1);
-    e.spr=this.add.sprite(0,0,e.type,0).setOrigin(0.5,originY(type==='trevor'?TREVOR_BOX:HERO_BOX));
+    e.spr=this.add.sprite(0,0,e.type,0).setOrigin(0.5,originY(type==='megaskin'?MEGA_BOX:HERO_BOX));
     e.hpBg  =this.add.rectangle(0,0,38,4,0x220000).setOrigin(0.5,0.5).setDepth(500);
     e.hpFill=this.add.rectangle(0,0,38,4,0xFF2200).setOrigin(0.5,0.5).setDepth(501);
     this.enemies.push(e);
@@ -822,9 +822,9 @@ class GameScene extends Phaser.Scene{
     this.refreshEnemyBar();
   }
 
-  /* ─── BOSS : TREVOR ─── */
+  /* ─── BOSS : MEGA SKIN ─── */
   spawnBoss(ri){
-    const e=this.addEnemy(2860,FLR_MID,'trevor',ri,'boss',0);
+    const e=this.addEnemy(2860,FLR_MID,'megaskin',ri,'boss',0);
     e.boss=true;e.hp=e.maxHp=BOSS.hp;
     e.shadow.setScale(1.4);
     e.hpBg.setVisible(false);e.hpFill.setVisible(false);
@@ -833,17 +833,17 @@ class GameScene extends Phaser.Scene{
 
     // Grande barre de vie du boss, sous le nom du niveau
     const bw=320,bx=GW/2-bw/2,by=50;
-    this.add.text(GW/2,by-14,'TREVOR',{fontFamily:'monospace',fontSize:12,color:'#FF7A1A',stroke:'#000',strokeThickness:3}).setOrigin(0.5,0).setDepth(200).setScrollFactor(0);
+    this.add.text(GW/2,by-14,'MEGA SKIN',{fontFamily:'monospace',fontSize:12,color:'#FF7A1A',stroke:'#000',strokeThickness:3}).setOrigin(0.5,0).setDepth(200).setScrollFactor(0);
     this.add.rectangle(bx-2,by,bw+4,14,0x000000,0.8).setOrigin(0,0).setDepth(200).setScrollFactor(0);
     this.add.rectangle(bx,by+2,bw,10,0x2A1000).setOrigin(0,0).setDepth(201).setScrollFactor(0);
     this.bossBar=this.add.rectangle(bx,by+2,bw,10,0xFF7A1A).setOrigin(0,0).setDepth(202).setScrollFactor(0);
 
-    // Le joueur affronte Trevor avec toute sa vie
+    // Le joueur affronte Mega Skin avec toute sa vie
     const h=this.hero;
     if(h.state!=='ko'&&h.hp<100){h.hp=100;this.heroHpBar.scaleX=1;this.floatText(h.x,h.y-HEAD-6,'VIE AU MAX !','#66FF99','#003311');}
 
     SFX.roar();this.cameras.main.shake(450,0.01);
-    this.banner('TREVOR DÉBARQUE !','#FF7A1A');
+    this.banner('MEGA SKIN DÉBARQUE !','#FF7A1A');
     this.time.delayedCall(1300,()=>{if(!this.gameOver)this.banner('ESQUIVE SA CHARGE (X) !','#99BBFF',18);});
     this.refreshEnemyBar();
   }
@@ -865,14 +865,10 @@ class GameScene extends Phaser.Scene{
     const dx=h.x-e.x,dy=h.y-e.y,dist=Math.hypot(dx,dy);
     e.atkCooldown-=delta;e.chargeCd-=delta;
 
-    // Phase 2 à mi-vie : plus rapide, et appelle deux sbires en renfort
+    // Phase 2 à mi-vie : plus rapide
     if(!e.phase2&&e.hp<=e.maxHp/2&&e.bState!=='intro'){
       e.phase2=true;SFX.roar();this.cameras.main.shake(350,0.009);
-      this.banner("TREVOR S'ÉNERVE !",'#FF3300');
-      const y1=Phaser.Math.Between(FLR_TOP+30,FLR_BOT-10),y2=Phaser.Math.Between(FLR_TOP+30,FLR_BOT-10);
-      this.addEnemy(this.camX-30,y1,'ehood',e.room,'flanker',0);
-      this.addEnemy(maxX,y2,'ehood',e.room,'direct',1);
-      this.refreshEnemyBar();
+      this.banner("MEGA SKIN S'ÉNERVE !",'#FF3300');
     }
 
     if(e.bState==='intro'){
@@ -944,7 +940,7 @@ class GameScene extends Phaser.Scene{
     this.bossBar.scaleX=0;
     if(e.alertTxt){e.alertTxt.destroy();e.alertTxt=null;}
     SFX.ko();SFX.roar();this.cameras.main.shake(600,0.014);
-    this.banner('TREVOR EST À TERRE !','#FFD700');
+    this.banner('MEGA SKIN EST À TERRE !','#FFD700');
     // Sans leur chef, les sbires restants s'effondrent
     this.enemies.forEach(o=>{if(o!==e&&o.state!=='ko'){o.hp=0;o.state='ko';o.hpFill.scaleX=0;}});
     this.refreshEnemyBar();
@@ -1036,13 +1032,16 @@ class GameScene extends Phaser.Scene{
 
   hitEnemy(e,dmg){
     const stunned=e.boss&&e.bState==='stun';
-    if(e.boss&&e.bState==='intro')return;      // Trevor est intouchable pendant son entrée
+    if(e.boss&&e.bState==='intro')return;      // Mega Skin est intouchable pendant son entrée
     if(stunned)dmg=Math.round(dmg*1.6);        // boss sonné : dégâts bonus
     e.hp=Math.max(0,e.hp-dmg);
     const ko=e.hp===0;
+    // Frapper Mega Skin pendant qu'il arme son poing annule son attaque
+    const counter=e.boss&&!ko&&e.bState==='punch';
+    if(counter){e.bState='chase';e.state='idle';e.atkCooldown=700;}
     if(ko)e.state='ko';
     else if(!e.boss){e.state='hurt';this.time.delayedCall(300,()=>{if(e.state==='hurt')e.state='idle';});}
-    // Recul : Trevor encaisse (presque) sans bouger, et pas du tout en pleine charge
+    // Recul : Mega Skin encaisse (presque) sans bouger, et pas du tout en pleine charge
     const kb=e.boss?(e.bState==='charge'?0:stunned?24:8):50;
     e.x+=Math.sign(e.x-this.hero.x||this.hero.facing)*kb;
     e.spr.setTint(0xFFFFFF);this.time.delayedCall(80,()=>e.spr.clearTint());
@@ -1057,7 +1056,7 @@ class GameScene extends Phaser.Scene{
     if(ko&&e.boss)this.bossDown(e);
 
     const pool=['POW!','BAM!','CRACK!','SMASH!','K.O!'];
-    this.floatText(e.x,e.y-(e.boss?BOSS_HEAD:HEAD)-6,stunned?'CRITIQUE!':pool[Math.floor(Math.random()*pool.length)]);
+    this.floatText(e.x,e.y-(e.boss?BOSS_HEAD:HEAD)-6,counter?'CONTRÉ !':stunned?'CRITIQUE!':pool[Math.floor(Math.random()*pool.length)]);
   }
 
   hitHero(dmg){
@@ -1178,7 +1177,7 @@ class GameScene extends Phaser.Scene{
       const step=e.boss?(e.bState==='charge'?45:110):e.personality==='rush'?65:85;
       let ef=charFrame(e.state,t,e.koAt,step);
       if(e.state==='atk')ef=e.atkTimer>140?FR.atk1:FR.atk2;                    // poing armé puis coup
-      if(e.boss&&e.state!=='ko'){                                             // Trevor : poing levé pendant l'armement, puis frappe
+      if(e.boss&&e.state!=='ko'){                                             // Mega Skin : poing levé pendant l'armement, puis frappe
         if(e.bState==='punch')ef=FR.atk1;else if(e.bState==='strike')ef=FR.atk2;
       }
       e.spr.setFrame(ef);e.spr.setFlipX(e.facing===-1);
