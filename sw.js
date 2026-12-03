@@ -1,5 +1,5 @@
 // Change VERSION à chaque mise en ligne pour purger l'ancien cache.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = 'bsc-fighter-' + VERSION;
 const PHASER = 'https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js';
 const ASSETS = ['./', './index.html', PHASER];

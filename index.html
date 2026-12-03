@@ -73,9 +73,9 @@ const LEVELS=[
   {name:'LE PUB',  ehp:90, edmg:12,espd:65,ai:'aggro',waves:2},
   {name:'LE STADE',ehp:120,edmg:16,espd:72,ai:'hard', waves:3,boss:true},
 ];
-const APP_VERSION='v6';   // à garder identique à VERSION dans sw.js
+const APP_VERSION='v7';   // à garder identique à VERSION dans sw.js
 // Boss de fin : Trevor
-const BOSS={hp:420,dmg:18,chargeDmg:26,spd:58,spd2:78};
+const BOSS={hp:320,dmg:12,chargeDmg:18,spd:58,spd2:78};
 
 /* ─── SONS (Web Audio, générés à la volée, aucun fichier) ─── */
 const SFX=(()=>{
@@ -737,7 +737,7 @@ class GameScene extends Phaser.Scene{
     this.add.text(GW/2,12,lvl.name,{fontFamily:'monospace',fontSize:14,color:'#FFAA00',stroke:'#000',strokeThickness:3}).setOrigin(0.5,0).setDepth(200).setScrollFactor(0);
 
     // HERO
-    const h=this.hero={x:130,y:FLR_MID,hp:this.startHp,state:'idle',facing:1,atkTimer:0,atkCooldown:0,dodgeTimer:0,invulnTimer:0,atkHit:false,dodgeVx:0};
+    const h=this.hero={x:130,y:FLR_MID,hp:this.startHp,state:'idle',facing:1,atkTimer:0,atkCooldown:0,dodgeTimer:0,invulnTimer:0,atkHit:false,dodgeVx:0,dodgeVy:0,dodgeCooldown:0};
     h.shadow=this.add.ellipse(0,0,44,12,0x000000,0.38).setDepth(1);
     h.spr=this.add.sprite(0,0,'hero',0).setOrigin(0.5,originY(HERO_BOX)).setDepth(2);
 
@@ -838,6 +838,10 @@ class GameScene extends Phaser.Scene{
     this.add.rectangle(bx,by+2,bw,10,0x2A1000).setOrigin(0,0).setDepth(201).setScrollFactor(0);
     this.bossBar=this.add.rectangle(bx,by+2,bw,10,0xFF7A1A).setOrigin(0,0).setDepth(202).setScrollFactor(0);
 
+    // Le joueur affronte Trevor avec toute sa vie
+    const h=this.hero;
+    if(h.state!=='ko'&&h.hp<100){h.hp=100;this.heroHpBar.scaleX=1;this.floatText(h.x,h.y-HEAD-6,'VIE AU MAX !','#66FF99','#003311');}
+
     SFX.roar();this.cameras.main.shake(450,0.01);
     this.banner('TREVOR DÉBARQUE !','#FF7A1A');
     this.time.delayedCall(1300,()=>{if(!this.gameOver)this.banner('ESQUIVE SA CHARGE (X) !','#99BBFF',18);});
@@ -880,14 +884,16 @@ class GameScene extends Phaser.Scene{
       e.bTimer-=delta;e.state='idle';
       e.y+=Math.sign(dy)*Math.min(Math.abs(dy),45*dt);
       if(e.bTimer<=0){
-        e.bState='charge';e.chargeDist=0;e.chargeHit=false;SFX.charge();
+        e.bState='charge';e.chargeDist=0;e.chargeHit=false;e.chargeDodged=false;SFX.charge();
         if(e.alertTxt){e.alertTxt.destroy();e.alertTxt=null;}
       }
 
     }else if(e.bState==='charge'){
       const v=(e.phase2?540:450)*dt;
       e.x+=e.chargeDir*v;e.chargeDist+=v;e.state='walk';
-      if(!e.chargeHit&&Math.abs(h.x-e.x)<55&&Math.abs(h.y-e.y)<46&&h.invulnTimer<=0&&h.state!=='ko'){
+      const contact=Math.abs(h.x-e.x)<55&&Math.abs(h.y-e.y)<46;
+      if(contact&&h.state==='dodge')e.chargeDodged=true;   // esquivé : cette charge ne touchera plus
+      if(contact&&!e.chargeHit&&!e.chargeDodged&&h.invulnTimer<=0&&h.state!=='ko'){
         e.chargeHit=true;this.hitHero(BOSS.chargeDmg);
         h.x=Phaser.Math.Clamp(h.x+e.chargeDir*60,this.camX+28,this.getLockX());
       }
@@ -906,11 +912,16 @@ class GameScene extends Phaser.Scene{
       if(e.bTimer<=0){e.bState='chase';e.state='idle';}
 
     }else if(e.bState==='punch'){
-      e.atkTimer-=delta;e.state='atk';
-      if(e.atkTimer<=0){
-        e.state='idle';e.bState='chase';
+      // Armement : poing levé et clignotement orange, le temps d'esquiver
+      e.bTimer-=delta;e.state='idle';
+      if(e.bTimer<=0){
+        e.bState='strike';e.state='atk';e.atkTimer=240;SFX.enemySwing();
         if(Math.abs(dx)<100&&Math.abs(dy)<60&&Math.sign(dx)===e.facing)this.hitHero(BOSS.dmg);
       }
+
+    }else if(e.bState==='strike'){
+      e.atkTimer-=delta;e.state='atk';
+      if(e.atkTimer<=0){e.state='idle';e.bState='chase';}
 
     }else{ // chase
       e.facing=dx>0?1:-1;
@@ -918,9 +929,8 @@ class GameScene extends Phaser.Scene{
         e.bState='tele';e.bTimer=e.phase2?500:750;e.chargeDir=e.facing;e.state='idle';SFX.alert();
         e.alertTxt=this.add.text(0,0,'!',{fontFamily:'monospace',fontSize:30,color:'#FF2200',stroke:'#000',strokeThickness:5}).setOrigin(0.5).setDepth(700);
       }else if(dist<85&&e.atkCooldown<=0){
-        e.bState='punch';e.state='atk';e.atkTimer=e.phase2?320:400;
-        e.atkCooldown=e.phase2?Phaser.Math.Between(800,1300):Phaser.Math.Between(1100,1700);
-        SFX.enemySwing();
+        e.bState='punch';e.state='idle';e.bTimer=e.phase2?480:600;
+        e.atkCooldown=e.bTimer+(e.phase2?Phaser.Math.Between(800,1300):Phaser.Math.Between(1100,1700));
       }else if(dist>75){
         const spd=e.phase2?BOSS.spd2:BOSS.spd,ang=Math.atan2(dy,dx);
         e.x+=Math.cos(ang)*spd*dt;e.y+=Math.sin(ang)*spd*dt;e.state='walk';
@@ -969,8 +979,18 @@ class GameScene extends Phaser.Scene{
     if(h.atkCooldown>0)h.atkCooldown-=delta;
     if(h.dodgeTimer >0)h.dodgeTimer -=delta;
     if(h.invulnTimer>0)h.invulnTimer-=delta;
+    if(h.dodgeCooldown>0)h.dodgeCooldown-=delta;
     if(h.state==='ko')return;
     if(h.state==='hurt'){if(h.invulnTimer<=0)h.state='idle';return;}
+    // Esquive dans toutes les directions (devant soi si aucune n'est tenue).
+    // Elle interrompt une frappe en cours.
+    if(dodge&&h.dodgeCooldown<=0&&h.state!=='dodge'){
+      const ix=right?1:left?-1:0,iy=down?1:up?-1:0;
+      h.state='dodge';h.dodgeTimer=280;h.invulnTimer=280;h.atkTimer=0;h.atkCooldown=350;h.dodgeCooldown=350;
+      h.dodgeVx=(ix||(iy?0:h.facing))*310;h.dodgeVy=iy*250;
+      if(ix)h.facing=ix;
+      return;
+    }
     if(h.state==='atk'){
       if(h.atkTimer<=310&&!h.atkHit){h.atkHit=true;this.heroAttack();}
       if(h.atkTimer<=0)h.state='idle';
@@ -978,12 +998,11 @@ class GameScene extends Phaser.Scene{
     }
     if(h.state==='dodge'){
       if(h.dodgeTimer<=0)h.state='idle';
-      else{h.x+=h.dodgeVx*dt;h.y=Phaser.Math.Clamp(h.y,FLR_TOP+20,FLR_BOT);}
+      else{
+        h.x=Phaser.Math.Clamp(h.x+h.dodgeVx*dt,this.camX+28,this.getLockX());
+        h.y=Phaser.Math.Clamp(h.y+h.dodgeVy*dt,FLR_TOP+20,FLR_BOT);
+      }
       return;
-    }
-    if(dodge&&h.atkCooldown<=0){
-      h.state='dodge';h.dodgeTimer=280;h.atkCooldown=350;h.invulnTimer=280;
-      h.dodgeVx=(right?1:left?-1:h.facing)*310;return;
     }
     if(atk&&h.atkCooldown<=0){
       h.state='atk';h.atkTimer=460;h.atkCooldown=570;h.atkHit=false;SFX.swing();return;
@@ -1159,11 +1178,15 @@ class GameScene extends Phaser.Scene{
       const step=e.boss?(e.bState==='charge'?45:110):e.personality==='rush'?65:85;
       let ef=charFrame(e.state,t,e.koAt,step);
       if(e.state==='atk')ef=e.atkTimer>140?FR.atk1:FR.atk2;                    // poing armé puis coup
+      if(e.boss&&e.state!=='ko'){                                             // Trevor : poing levé pendant l'armement, puis frappe
+        if(e.bState==='punch')ef=FR.atk1;else if(e.bState==='strike')ef=FR.atk2;
+      }
       e.spr.setFrame(ef);e.spr.setFlipX(e.facing===-1);
       e.spr.setDepth(Math.round(e.y));e.shadow.setDepth(Math.round(e.y)-1);
       if(e.boss&&e.state!=='ko'){
         // Rouge clignotant = charge imminente, jaune = sonné, teinte rouge en phase 2
         if(e.bState==='tele')e.spr.setTint(Math.floor(t/80)%2?0xFF3030:0xFFFFFF);
+        else if(e.bState==='punch')e.spr.setTint(Math.floor(t/100)%2?0xFFA030:0xFFFFFF);
         else if(e.bState==='stun')e.spr.setTint(0xFFE080);
         else if(e.phase2)e.spr.setTint(0xFFB0B0);
         else e.spr.clearTint();
