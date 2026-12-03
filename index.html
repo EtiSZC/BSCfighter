@@ -73,16 +73,18 @@ const LEVELS=[
   {name:'LE PUB',  ehp:90, edmg:12,espd:65,ai:'aggro',waves:2},
   {name:'LE STADE',ehp:120,edmg:16,espd:72,ai:'hard', waves:3,boss:true},
 ];
+const APP_VERSION='v6';   // à garder identique à VERSION dans sw.js
 // Boss de fin : Trevor
 const BOSS={hp:420,dmg:18,chargeDmg:26,spd:58,spd2:78};
 
 /* ─── SONS (Web Audio, générés à la volée, aucun fichier) ─── */
 const SFX=(()=>{
-  let ctx=null,master=null,noiseBuf=null;
+  let ctx=null,master=null,noiseBuf=null,muted=false;
+  try{muted=localStorage.getItem('bsc-muted')==='1';}catch(e){}   // choix mémorisé d'une partie à l'autre
   function unlock(){
     if(!ctx){
       const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-      ctx=new AC();master=ctx.createGain();master.gain.value=0.5;master.connect(ctx.destination);
+      ctx=new AC();master=ctx.createGain();master.gain.value=muted?0:0.5;master.connect(ctx.destination);
       noiseBuf=ctx.createBuffer(1,ctx.sampleRate*0.6|0,ctx.sampleRate);
       const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
     }
@@ -102,8 +104,13 @@ const SFX=(()=>{
     g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
     s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+dur+0.02);
   }
+  function setMuted(m){
+    muted=m;if(master)master.gain.value=m?0:0.5;
+    try{localStorage.setItem('bsc-muted',m?'1':'0');}catch(e){}
+  }
   return{
-    unlock,
+    unlock,setMuted,
+    isMuted(){return muted;},
     start(){tone('square',440,880,0.15,0.2);},
     swing(){noise(0.14,0.25,'bandpass',600,2400);},
     hit(){noise(0.09,0.6,'lowpass',2500,400);tone('square',180,60,0.1,0.35);},
@@ -645,6 +652,24 @@ class BootScene extends Phaser.Scene{
   }
 }
 
+/* ═══════════════ MISE À JOUR FORCÉE ═══════════════ */
+// Retélécharge le jeu en ignorant le cache du navigateur, vide le cache hors ligne
+// puis recharge. Sans réseau, rien n'est effacé : le jeu reste jouable.
+async function forceUpdate(){
+  const files=[location.href,'./index.html','./sw.js'];
+  const res=await Promise.all(files.map(u=>fetch(u,{cache:'reload'})));
+  if(res.some(r=>!r.ok))throw new Error('mise à jour impossible');
+  if('serviceWorker' in navigator){
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(reg)await reg.unregister();
+  }
+  if(window.caches){
+    const keys=await caches.keys();   // uniquement ceux du jeu
+    await Promise.all(keys.filter(k=>k.startsWith('bsc-fighter-')).map(k=>caches.delete(k)));
+  }
+  location.reload();
+}
+
 /* ═══════════════ MENU ═══════════════ */
 class MenuScene extends Phaser.Scene{
   constructor(){super('Menu');}
@@ -657,8 +682,34 @@ class MenuScene extends Phaser.Scene{
     const b=this.add.text(GW/2,GH/2+64,'▶  ESPACE / TOUCHE POUR DÉMARRER  ◀',{fontFamily:'monospace',fontSize:13,color:'#FFD700'}).setOrigin(0.5);
     this.tweens.add({targets:b,alpha:0.1,duration:520,yoyo:true,repeat:-1});
     this.add.text(GW/2,GH-16,'Flèches/WASD : mouvement   Z / ESPACE : frappe   X : esquive',{fontFamily:'monospace',fontSize:10,color:'#505060'}).setOrigin(0.5);
+    this._g=false;   // la scène est réutilisée au retour au menu
     const go=()=>{if(!this._g){this._g=true;SFX.unlock();SFX.start();this.scene.start('Game',{level:0,heroHp:100});}};
-    this.input.keyboard.once('keydown-SPACE',go);this.input.once('pointerdown',go);
+    this.input.keyboard.once('keydown-SPACE',go);
+    // un appui sur un bouton ne doit pas lancer la partie
+    this.input.on('pointerdown',(p,over)=>{if(!over.length)go();});
+
+    const soundLabel=()=>SFX.isMuted()?'SON : COUPÉ':'SON : ACTIVÉ';
+    const soundColor=()=>SFX.isMuted()?'#777788':'#FFFFFF';
+    const sound=this.button(GW-86,28,soundLabel(),()=>{
+      SFX.setMuted(!SFX.isMuted());SFX.unlock();SFX.start();
+      sound.setText(soundLabel()).setColor(soundColor());
+    });
+    sound.setColor(soundColor());
+    let busy=false;
+    const upd=this.button(86,28,'METTRE À JOUR',()=>{
+      if(busy)return;busy=true;upd.setText('MISE À JOUR…');
+      forceUpdate().catch(()=>{
+        upd.setText('HORS LIGNE');
+        this.time.delayedCall(2000,()=>{upd.setText('METTRE À JOUR');busy=false;});
+      });
+    });
+    this.add.text(86,54,'version '+APP_VERSION,{fontFamily:'monospace',fontSize:9,color:'#707080'}).setOrigin(0.5);
+  }
+  button(x,y,label,onPress){
+    const box=this.add.rectangle(x,y,148,36,0x000000,0.65).setStrokeStyle(2,0xFF4400).setInteractive({useHandCursor:true});
+    const txt=this.add.text(x,y,label,{fontFamily:'monospace',fontSize:13,color:'#FFFFFF'}).setOrigin(0.5);
+    box.on('pointerdown',onPress);
+    return txt;
   }
 }
 

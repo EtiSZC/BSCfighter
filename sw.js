@@ -1,5 +1,5 @@
 // Change VERSION à chaque mise en ligne pour purger l'ancien cache.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'bsc-fighter-' + VERSION;
 const PHASER = 'https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js';
 const ASSETS = ['./', './index.html', PHASER];
@@ -12,7 +12,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('bsc-fighter-') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -20,7 +20,12 @@ self.addEventListener('activate', e => {
 // Réseau d'abord : les joueurs reçoivent toujours la dernière version en ligne,
 // et la copie en cache ne sert que hors connexion.
 function networkFirst(req) {
-  return fetch(req)
+  // Mise à jour forcée : le serveur ou rien, jamais la copie hors ligne,
+  // sinon le jeu effacerait son cache en croyant avoir été mis à jour.
+  if (req.cache === 'reload') return fetch(req);
+  // 'no-cache' : revalide auprès du serveur au lieu de resservir la copie HTTP
+  // du navigateur (GitHub Pages l'autorise pendant 10 minutes).
+  return fetch(req, { cache: 'no-cache' })
     .then(res => {
       if (res.ok) {
         const copy = res.clone();
